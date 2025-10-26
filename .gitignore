@@ -1,0 +1,16 @@
+# Python cache
+__pycache__/
+*.pyc
+
+# Virtual environments
+venv/
+.env/
+
+# IDE settings
+.idea/
+
+# Data files
+data/
+
+# Output files
+out/

@@ -1,16 +1,25 @@
-from typing import Tuple
+from typing import List
 import numpy as np
 
 
 class Cell:
-    def __init__(self, size: int, birth_time: float, growth_rate: float) -> None:
+    def __init__(self, size: float, birth_time: float, growth_rate: float) -> None:
         self.size = size
-        self.last_update_time: float = birth_time
+        self.time: float = birth_time
         self.growth_rate: float = growth_rate
+        self.is_alive: bool = True
 
-    def divide(self) -> Tuple["Cell", "Cell"]:
-        pass
+    def generate_daughter(self) -> "Cell":
+        return Cell(self.size / 2, self.time, self.growth_rate)
+
+    def divide(self, keep_both=False) -> List["Cell"]:
+        self.is_alive = False
+        if keep_both:
+            return [self.generate_daughter(), self.generate_daughter()]
+        else:
+            return [self.generate_daughter()]
 
     def grow(self, time):
-        self.size *= np.exp(self.growth_rate * (time - self.last_update_time))
-        self.last_update_time = time
+        # self.time is the last time the cell was updated
+        self.size *= np.exp(self.growth_rate * (time - self.time))
+        self.time = time

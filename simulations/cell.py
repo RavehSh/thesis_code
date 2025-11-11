@@ -13,7 +13,7 @@ class Cell:
         return Cell(self.size / 2, self.time, self.growth_rate)
 
     def divide(self, keep_both=False) -> List["Cell"]:
-        self.is_alive = False
+        self.is_alive =  False
         if keep_both:
             return [self.generate_daughter(), self.generate_daughter()]
         else:

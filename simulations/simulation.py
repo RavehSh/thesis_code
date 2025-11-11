@@ -2,14 +2,16 @@ from typing import List
 import heapq
 from cell import Cell
 from event import Event
+from configuration import SimulationConfig
 
 
 class Simulation():
-    def __init__(self):
+    def __init__(self, config: SimulationConfig):
         self.cells: List[Cell] = []
         self.events: List[Event] = []
         self.time: float = 0.0
-        pass
+        self.config: SimulationConfig = config
+
 
     def run(self):
         while self.events: # todo add another stop condition

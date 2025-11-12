@@ -51,6 +51,8 @@ class ApoInitiationEvent(Event):
 
     def execute(self):
         self.cell.initiate_replication()
+
+        # determine next times according to the Adder Per Origin model
         ti = self.event_time + self.cell.time_to_next_initiation(self.config)
         td = self.event_time + self.cell.time_to_next_division(self.config)
 

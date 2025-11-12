@@ -12,18 +12,20 @@ class Simulation:
     def __init__(self, config: SimulationConfig):
         self.time: float = 0.0
         self.config: SimulationConfig = config
-        self._counter = itertools.count()
 
         # maps cells to their events; list of current cells is given by the keys
         self.cells_event_dict: Dict[Cell, List[Event]] = dict()
 
-        # list of future events
+        # list of future events, with (time, index, event).
+        # index is needed to allow heapq compare same-time events, and is given by _counter.
         self.events: List[Tuple[float, int, Event]] = list()
+        self._counter = itertools.count()  # needed
 
     def run(self):
-        i =0
+        i = 0
         while self.events and i < 1000:  # todo add another stop condition
             i += 1
+            # get the earliest incoming event and remove from list
             event_time, _, event = heapq.heappop(self.events)
             self.cells_event_dict[event.cell].remove(event)
 
@@ -50,15 +52,17 @@ class Simulation:
                 self.remove_cell(cell)
 
     def add_cell(self, cell: Cell):
+        """Add cell to the simulation"""
         self.cells_event_dict[cell] = list()
 
     def add_event(self, event: Event):
-        heapq.heappush(self.events, (event.event_time,next(self._counter), event))
+        """Add event to the simulation - both to incoming events and cells-event dict."""
+        heapq.heappush(self.events, (event.event_time, next(self._counter), event))
         self.cells_event_dict[event.cell].append(event)
 
     def remove_cell(self, cell: Cell):
         """Remove cell from the simulation"""
         # remove the cell from the dict (pop) and get the events to remove
-        events_to_remove =self.cells_event_dict.pop(cell, [])
+        events_to_remove = self.cells_event_dict.pop(cell, [])
         # remove events relevant to the cell
-        self.events = [x for x in self.events if x[2]not in events_to_remove]
+        self.events = [x for x in self.events if x[2] not in events_to_remove]

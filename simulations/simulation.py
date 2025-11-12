@@ -1,34 +1,64 @@
-from typing import List
+from typing import List, Dict, Tuple
 import heapq
+import itertools
 from cell import Cell
 from event import Event
 from configuration import SimulationConfig
 
 
-class Simulation():
+class Simulation:
+    """ A Class that runs the cell simulation """
+
     def __init__(self, config: SimulationConfig):
-        self.cells: List[Cell] = []
-        self.events: List[Event] = []
         self.time: float = 0.0
         self.config: SimulationConfig = config
+        self._counter = itertools.count()
 
+        # maps cells to their events; list of current cells is given by the keys
+        self.cells_event_dict: Dict[Cell, List[Event]] = dict()
+
+        # list of future events
+        self.events: List[Tuple[float, int, Event]] = list()
 
     def run(self):
-        while self.events: # todo add another stop condition
-            event = self.events.pop(0)
+        i =0
+        while self.events and i < 1000:  # todo add another stop condition
+            i += 1
+            event_time, _, event = heapq.heappop(self.events)
+            self.cells_event_dict[event.cell].remove(event)
 
             # Update simulation time and cell size
-            self.time = event.event_time
+            self.time = event_time
             event.cell.grow(self.time)
 
             # execute event
-            new_events = event.execute()
+            actions = event.execute()
 
-            for new_event in new_events:
-                self.add_event(new_event)
+            for cell in actions.add_cells:
+                self.add_cell(cell)
+
+            for event in actions.add_events:
+                self.add_event(event)
+
+            for from_cell, to_cells in actions.copy_events.items():
+                events = self.cells_event_dict[from_cell]
+                for cell in to_cells:
+                    for event in events:
+                        self.add_event(event.copy_to_cell(cell))
+
+            for cell in actions.remove_cells:
+                self.remove_cell(cell)
 
     def add_cell(self, cell: Cell):
-        self.cells.append(cell)
+        self.cells_event_dict[cell] = list()
 
     def add_event(self, event: Event):
-        heapq.heappush(self.events, event)
+        heapq.heappush(self.events, (event.event_time,next(self._counter), event))
+        self.cells_event_dict[event.cell].append(event)
+
+    def remove_cell(self, cell: Cell):
+        """Remove cell from the simulation"""
+        # remove the cell from the dict (pop) and get the events to remove
+        events_to_remove =self.cells_event_dict.pop(cell, [])
+        # remove events relevant to the cell
+        self.events = [x for x in self.events if x[2]not in events_to_remove]

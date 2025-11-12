@@ -4,7 +4,7 @@ import numpy as np
 
 class Cell:
     def __init__(self, size: float, birth_time: float, growth_rate: float) -> None:
-        self.size = size
+        self.size: float = size
         self.time: float = birth_time
         self.growth_rate: float = growth_rate
         self.is_alive: bool = True
@@ -20,6 +20,7 @@ class Cell:
             return [self.generate_daughter()]
 
     def grow(self, time):
+        """ updates cell size and time """
         # self.time is the last time the cell was updated
         self.size *= np.exp(self.growth_rate * (time - self.time))
         self.time = time

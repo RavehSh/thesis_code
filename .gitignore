@@ -14,3 +14,5 @@ data/
 
 # Output files
 out/
+
+run_tests.py

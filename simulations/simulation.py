@@ -1,6 +1,8 @@
 from typing import List, Dict, Tuple
 import heapq
+import numpy as np
 import itertools
+
 from cell import Cell
 from event import Event
 from configuration import SimulationConfig
@@ -13,6 +15,9 @@ class Simulation:
         self.time: float = 0.0
         self.config: SimulationConfig = config
 
+        # Cells array for the simulation
+        self.cells_log = np.full(shape=[config.max_generations, config.max_generation_size],
+                                 dtype=Cell, fill_value=np.nan)
         # maps cells to their events; list of current cells is given by the keys
         self.cells_event_dict: Dict[Cell, List[Event]] = dict()
 
@@ -22,6 +27,10 @@ class Simulation:
         self._counter = itertools.count()  # needed
 
     def run(self):
+        """
+        Run the simulation
+        return: np.array of all simulated cells
+        """
         while self.events:
             # get the earliest incoming event and remove from list
             event_time, _, event = heapq.heappop(self.events)
@@ -49,9 +58,12 @@ class Simulation:
             for cell in actions.remove_cells:
                 self.remove_cell(cell)
 
+        return self.cells_log
+
     def add_cell(self, cell: Cell):
         """Add cell to the simulation"""
         self.cells_event_dict[cell] = list()
+        self.cells_log[cell.index] = cell
 
     def add_event(self, event: Event):
         """Add event to the simulation - both to incoming events and cells-event dict."""

@@ -4,17 +4,22 @@ import numpy as np
 from cell import Cell
 from event import Event, Actions
 from configuration import SimulationConfig
+from names import *
 
 
 class ApoCell(Cell):
     def __init__(self, size, birth_time: float, growth_rate, num_origins):
         super().__init__(size, birth_time, growth_rate)
         self.num_origins = num_origins
+        # number of initiations that occurred in cell
+        self.num_initiations = 0
 
     def generate_daughter(self):
         return ApoCell(self.size / 2, self.time, self.growth_rate, self.num_origins / 2)
 
     def initiate_replication(self):
+        self.num_initiations += 1
+        self.sizes[f"{VI}_{self.num_initiations}"] = self.size
         self.num_origins *= 2
 
     def time_to_next_initiation(self, params: SimulationConfig) -> float:
@@ -31,7 +36,7 @@ class ApoCell(Cell):
         return sim_params.C_D
 
 
-@dataclass (order=True)
+@dataclass(order=True)
 class ApoDivisionEvent(Event):
     cell: ApoCell
 
@@ -45,7 +50,7 @@ class ApoDivisionEvent(Event):
         )
 
 
-@dataclass (order=True)
+@dataclass(order=True)
 class ApoInitiationEvent(Event):
     cell: ApoCell
 

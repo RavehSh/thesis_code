@@ -1,5 +1,6 @@
 from typing import List
 import numpy as np
+from names import *
 
 
 class Cell:
@@ -9,11 +10,15 @@ class Cell:
         self.growth_rate: float = growth_rate
         self.is_alive: bool = True
 
+        # initiate a size dict with the size at birth
+        self.sizes: dict[str, float] = {VB: size}
+
     def generate_daughter(self) -> "Cell":
         return Cell(self.size / 2, self.time, self.growth_rate)
 
     def divide(self, keep_both=False) -> List["Cell"]:
-        self.is_alive =  False
+        self.is_alive = False
+        self.sizes[VD] = self.size
         if keep_both:
             return [self.generate_daughter(), self.generate_daughter()]
         else:

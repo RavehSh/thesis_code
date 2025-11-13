@@ -1,21 +1,26 @@
 from dataclasses import dataclass
 import numpy as np
-
+from typing import Tuple
 from cell import Cell
+from cell_indexer import ICellIndexer
 from event import Event, Actions
 from configuration import SimulationConfig
 from names import *
 
 
 class ApoCell(Cell):
-    def __init__(self, size, birth_time: float, growth_rate, num_origins):
-        super().__init__(size, birth_time, growth_rate)
+    def __init__(self, size, birth_time: float, growth_rate, num_origins,
+                 index: Tuple[int, int], indexer: ICellIndexer):
+        super().__init__(size, birth_time, growth_rate,
+                         index=index, indexer=indexer)
+
         self.num_origins = num_origins
         # number of initiations that occurred in cell
         self.num_initiations = 0
 
-    def generate_daughter(self):
-        return ApoCell(self.size / 2, self.time, self.growth_rate, self.num_origins / 2)
+    def generate_daughter(self, daughter_index):
+        return ApoCell(self.size / 2, self.time, self.growth_rate, self.num_origins / 2,
+                       index=daughter_index, indexer=self.indexer)
 
     def initiate_replication(self):
         self.num_initiations += 1
@@ -30,7 +35,7 @@ class ApoCell(Cell):
         gr = self.growth_rate
 
         # Handle extreme negative noise (todo discuss with group)
-        return max(0, np.log((1 + o * d / v) / gr) + np.random.normal(s))
+        return max(0, np.log((1 + o * d / v)) / gr + np.random.normal(s))
 
     def time_to_next_division(self, sim_params: SimulationConfig) -> float:
         return sim_params.C_D

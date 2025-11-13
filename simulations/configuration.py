@@ -4,6 +4,10 @@ import numpy as np
 
 @dataclass
 class SimulationConfig:
+    max_generations: int = 1000
+    max_generation_size: int = 1
+
+
     """Numerical values taken from adder per origin article, in minutes"""
     # global_times
     double_time: float = 100.0

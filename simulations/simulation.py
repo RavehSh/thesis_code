@@ -22,9 +22,7 @@ class Simulation:
         self._counter = itertools.count()  # needed
 
     def run(self):
-        i = 0
-        while self.events and i < 1000:  # todo add another stop condition
-            i += 1
+        while self.events:
             # get the earliest incoming event and remove from list
             event_time, _, event = heapq.heappop(self.events)
             self.cells_event_dict[event.cell].remove(event)

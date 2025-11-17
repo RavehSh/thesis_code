@@ -1,30 +1,42 @@
 from typing import List, Tuple
 import numpy as np
-from cell_indexer import ICellIndexer
+from cell_manager import ICellManager
 from names import *
 
 
 class Cell:
     def __init__(self, size: float, birth_time: float, growth_rate: float,
-                 index: Tuple[int, int], indexer: ICellIndexer) -> None:
+                 index: Tuple[int, int], cell_manager: ICellManager) -> None:
+        """
+        Create a new cell
+        :param size: size at birth
+        :param birth_time: time of birth
+        :param growth_rate: growth rate
+        :param index: cell index - generally (generation, index_in_generation)
+        :param cell_manager: cell manager - responsible for cell indexing and deciding on lineage continuity.
+        """
         self.size: float = size
         self.time: float = birth_time
         self.growth_rate: float = growth_rate
         self.is_alive: bool = True
 
         self.index: Tuple[int, int] = index
-        self.indexer: ICellIndexer = indexer
+        self.indexer: ICellManager = cell_manager
 
         # initiate a size dict with the size at birth
         self.sizes: dict[str, float] = {VB: size}
 
     def generate_daughter(self, daughter_index) -> "Cell":
         return Cell(self.size / 2, self.time, self.growth_rate,
-                    index=daughter_index,indexer=self.indexer)
+                    index=daughter_index, cell_manager=self.indexer)
 
     def divide(self) -> List["Cell"]:
-        self.is_alive = False
-        self.sizes[VD] = self.size
+        """
+        Divide the cell
+        :return: (Possibly empty) List of daughter cells, depending on the cell_manager.
+        """
+        self.is_alive = False           # Kill cell
+        self.sizes[VD] = self.size      # record cell size
 
         daughters: List[Cell] = []
         for i in range(2):
@@ -34,9 +46,8 @@ class Cell:
 
         return daughters
 
-    def grow(self, time):
-        """ updates cell size and time """
-        # self.time is the last time the cell was updated
+    def update_time_and_size(self, time):
+        """ updates cell time and size - according to growth rate and time that elapsed since last update"""
         self.size *= np.exp(self.growth_rate * (time - self.time))
         self.time = time
 

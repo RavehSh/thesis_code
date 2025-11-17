@@ -15,16 +15,17 @@ class Simulation:
         self.time: float = 0.0
         self.config: SimulationConfig = config
 
-        # Cells array for the simulation
+        # Cells array for the simulation output - tracks ALL generated cells during the simulation.
         self.cells_log = np.full(shape=[config.max_generations, config.max_generation_size],
                                  dtype=Cell, fill_value=np.nan)
-        # maps cells to their events; list of current cells is given by the keys
+
+        # maps cells to their events; list of CURRENT cells is given by the keys
         self.cells_event_dict: Dict[Cell, List[Event]] = dict()
 
         # list of future events, with (time, index, event).
         # index is needed to allow heapq compare same-time events, and is given by _counter.
         self.events: List[Tuple[float, int, Event]] = list()
-        self._counter = itertools.count()  # needed
+        self._counter = itertools.count()  # needed for comparing events
 
     def run(self):
         """
@@ -32,17 +33,18 @@ class Simulation:
         return: np.array of all simulated cells
         """
         while self.events:
-            # get the earliest incoming event and remove from list
+            # get the earliest incoming event and remove from simulation (from both events and cells_event_dict)
             event_time, _, event = heapq.heappop(self.events)
             self.cells_event_dict[event.cell].remove(event)
 
-            # Update simulation time and cell size
+            # Update simulation time and cell size+time
             self.time = event_time
-            event.cell.grow(self.time)
+            event.cell.update_time_and_size(self.time)
 
             # execute event
             actions = event.execute()
 
+            # Perform follow-up actions returned by event
             for cell in actions.add_cells:
                 self.add_cell(cell)
 

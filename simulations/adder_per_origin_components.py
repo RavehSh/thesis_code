@@ -2,17 +2,19 @@ from dataclasses import dataclass
 import numpy as np
 from typing import Tuple
 from cell import Cell
-from cell_indexer import ICellIndexer
+from cell_manager import ICellManager
 from event import Event, Actions
 from configuration import SimulationConfig
 from names import *
 
 
 class ApoCell(Cell):
+    """ An adder-per-origin model cell"""
+
     def __init__(self, size, birth_time: float, growth_rate, num_origins,
-                 index: Tuple[int, int], indexer: ICellIndexer):
+                 index: Tuple[int, int], cell_manager: ICellManager):
         super().__init__(size, birth_time, growth_rate,
-                         index=index, indexer=indexer)
+                         index=index, cell_manager=cell_manager)
 
         self.num_origins = num_origins
         # number of initiations that occurred in cell
@@ -20,7 +22,7 @@ class ApoCell(Cell):
 
     def generate_daughter(self, daughter_index):
         return ApoCell(self.size / 2, self.time, self.growth_rate, self.num_origins / 2,
-                       index=daughter_index, indexer=self.indexer)
+                       index=daughter_index, cell_manager=self.indexer)
 
     def initiate_replication(self):
         self.num_initiations += 1
@@ -28,6 +30,11 @@ class ApoCell(Cell):
         self.num_origins *= 2
 
     def time_to_next_initiation(self, params: SimulationConfig) -> float:
+        """
+        Compute the time to next initiation
+        :param params: the simulation parameters
+        :return: time to next initiation
+        """
         d = params.delta_per_origin
         o = self.num_origins
         v = self.size
@@ -38,11 +45,13 @@ class ApoCell(Cell):
         return max(0, np.log((1 + o * d / v)) / gr + np.random.normal(s))
 
     def time_to_next_division(self, sim_params: SimulationConfig) -> float:
-        return sim_params.C_D
+        """ Calculate the time until the division corresponding to the current initiation"""
+        return sim_params.C_D  # in the basic model - a constant time.
 
 
 @dataclass(order=True)
 class ApoDivisionEvent(Event):
+    """Division event in adder-per-origin model"""
     cell: ApoCell
 
     def execute(self):
@@ -51,12 +60,13 @@ class ApoDivisionEvent(Event):
         return Actions(
             add_cells=new_cells,
             remove_cells=[self.cell],
-            copy_events={self.cell: new_cells}
+            copy_events={self.cell: new_cells}  # IMPORTANT - continuation of division, initiation, etc. processes
         )
 
 
 @dataclass(order=True)
 class ApoInitiationEvent(Event):
+    """Initiation event in adder-per-origin model"""
     cell: ApoCell
 
     def execute(self):

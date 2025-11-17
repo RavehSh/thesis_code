@@ -7,11 +7,23 @@ from copy import copy
 
 @dataclass
 class Event:
+    """
+    A class representing cell events;
+    Consists of an event time, a Cell on which the event occurs,
+    and a configuration for additional parameters.
+    """
+
     event_time: float
     cell: Cell
     config: SimulationConfig
 
     def execute(self) -> "Actions":
+        """
+        execute the cellular event
+        :return:
+        A list of actions for the simulation to perform (mainly add/remove cells/events).
+        for more info - see the Actions class below.
+        """
         pass
 
     def copy_to_cell(self, cell: Cell) -> "Event":
@@ -26,9 +38,13 @@ class Event:
 
 @dataclass
 class Actions:
+    """
+    A data class for the actions that can be returned by an event.
+    Mainly consists of lists of cells/events for the simulation to add/remove/copy.
+    """
     add_cells: List[Cell] = field(default_factory=list)
     remove_cells: List[Cell] = field(default_factory=list)
     add_events: List[Event] = field(default_factory=list)
 
-    # In division - should the events of one cell be copied to the added cells?
+    # Copy events from 👇🏼 to 👇🏼. In practice - usually from removed (mother) cell to added (daughter) cells.
     copy_events: Dict[Cell, List[Cell]] = field(default_factory=dict)

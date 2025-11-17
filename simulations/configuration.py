@@ -4,9 +4,11 @@ import numpy as np
 
 @dataclass
 class SimulationConfig:
+    """ A dataclass for the simulation configuration """
+
+    """Cell number regulations"""
     max_generations: int = 1000
     max_generation_size: int = 1
-
 
     """Numerical values taken from adder per origin article, in minutes"""
     # global_times
@@ -14,12 +16,12 @@ class SimulationConfig:
     C_D: float = 70.0
     growth_rate: float = None
 
-    # adder_per_origin_params
+    """ Adder per origin params"""
     delta_per_origin: float = None
     # temporal noise from initiation to initiation/division
     sig_tii: float = 20.0
 
-
     def __post_init__(self):
+        """ Calculate undetermined necessary values """
         if self.growth_rate is None:
             self.growth_rate = np.log(2) / self.double_time

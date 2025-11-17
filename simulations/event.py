@@ -1,3 +1,4 @@
+from tkinter import EventType
 from typing import List, Dict
 from dataclasses import dataclass, field
 from cell import Cell
@@ -48,3 +49,14 @@ class Actions:
 
     # Copy events from 👇🏼 to 👇🏼. In practice - usually from removed (mother) cell to added (daughter) cells.
     copy_events: Dict[Cell, List[Cell]] = field(default_factory=dict)
+
+
+EVENT_TYPE_REGISTRY = {}
+
+
+def register_event_type(event_type: EventType):
+    def wrapper(cls):
+        EVENT_TYPE_REGISTRY[event_type] = cls
+        return cls
+
+    return wrapper

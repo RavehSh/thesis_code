@@ -3,6 +3,8 @@ import numpy as np
 from cell_manager import ICellManager
 from names import *
 
+CELL_TYPE_REGISTRY = {}
+
 
 class Cell:
     def __init__(self, size: float, birth_time: float, growth_rate: float,
@@ -35,8 +37,8 @@ class Cell:
         Divide the cell
         :return: (Possibly empty) List of daughter cells, depending on the cell_manager.
         """
-        self.is_alive = False           # Kill cell
-        self.sizes[VD] = self.size      # record cell size
+        self.is_alive = False  # Kill cell
+        self.sizes[VD] = self.size  # record cell size
 
         daughters: List[Cell] = []
         for i in range(2):
@@ -53,3 +55,11 @@ class Cell:
 
     def __repr__(self):
         return f"Cell({self.index} - size={self.size:.2f}, time={self.time:.2f}"
+
+
+def register_cell_type(cls_name: CellType):
+    def wrapper(cls):
+        CELL_TYPE_REGISTRY[cls_name] = cls
+        return cls
+
+    return wrapper

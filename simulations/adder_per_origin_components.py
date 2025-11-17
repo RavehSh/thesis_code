@@ -1,13 +1,13 @@
 from dataclasses import dataclass
 import numpy as np
 from typing import Tuple
-from cell import Cell
+from cell import Cell, register_cell_type
 from cell_manager import ICellManager
-from event import Event, Actions
+from event import Event, Actions, register_event_type
 from configuration import SimulationConfig
 from names import *
 
-
+@register_cell_type
 class ApoCell(Cell):
     """ An adder-per-origin model cell"""
 
@@ -49,7 +49,8 @@ class ApoCell(Cell):
         return sim_params.C_D  # in the basic model - a constant time.
 
 
-@dataclass(order=True)
+@register_event_type(EventType.APO_DIV)
+@dataclass
 class ApoDivisionEvent(Event):
     """Division event in adder-per-origin model"""
     cell: ApoCell
@@ -63,8 +64,8 @@ class ApoDivisionEvent(Event):
             copy_events={self.cell: new_cells}  # IMPORTANT - continuation of division, initiation, etc. processes
         )
 
-
-@dataclass(order=True)
+@register_event_type(EventType.APO_INIT)
+@dataclass
 class ApoInitiationEvent(Event):
     """Initiation event in adder-per-origin model"""
     cell: ApoCell

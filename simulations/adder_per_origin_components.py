@@ -12,7 +12,8 @@ class ApoCell(Cell):
     """ An adder-per-origin model cell"""
 
     def __init__(self, size, birth_time: float, growth_rate, num_origins,
-                 index: Tuple[int, int], cell_manager: ICellManager):
+                 index: Tuple[int, int], cell_manager: ICellManager,
+                 **kwargs):
         super().__init__(size, birth_time, growth_rate,
                          index=index, cell_manager=cell_manager)
 

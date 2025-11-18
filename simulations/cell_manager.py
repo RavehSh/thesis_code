@@ -1,5 +1,17 @@
 from typing import Tuple
 
+from names import ManagerType
+
+MANAGER_TYPE_REGISTRY = {}
+
+
+def register_manager_type(manager_type: ManagerType):
+    def wrapper(cls):
+        MANAGER_TYPE_REGISTRY[manager_type] = cls
+        return cls
+
+    return wrapper
+
 
 class ICellManager:
     """
@@ -21,6 +33,7 @@ class ICellManager:
         pass
 
 
+@register_manager_type
 class LineageCellManager(ICellManager):
     """
      A manager for lineages - where relations between cells are of importance.

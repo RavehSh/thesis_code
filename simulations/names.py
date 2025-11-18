@@ -13,3 +13,6 @@ class CellType(Enum):
 class EventType(Enum):
     APO_INIT= "APO_INIT"
     APO_DIV = "APO_DIV"
+
+class ManagerType(Enum):
+    LINEAGE = "LINEAGE"

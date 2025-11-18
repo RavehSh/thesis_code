@@ -6,6 +6,14 @@ from names import *
 CELL_TYPE_REGISTRY = {}
 
 
+def register_cell_type(cls_name: CellType):
+    def wrapper(cls):
+        CELL_TYPE_REGISTRY[cls_name] = cls
+        return cls
+
+    return wrapper
+
+
 class Cell:
     def __init__(self, size: float, birth_time: float, growth_rate: float,
                  index: Tuple[int, int], cell_manager: ICellManager) -> None:
@@ -55,11 +63,3 @@ class Cell:
 
     def __repr__(self):
         return f"Cell({self.index} - size={self.size:.2f}, time={self.time:.2f}"
-
-
-def register_cell_type(cls_name: CellType):
-    def wrapper(cls):
-        CELL_TYPE_REGISTRY[cls_name] = cls
-        return cls
-
-    return wrapper

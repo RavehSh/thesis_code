@@ -5,6 +5,16 @@ from cell import Cell
 from configuration import SimulationConfig
 from copy import copy
 
+EVENT_TYPE_REGISTRY = {}
+
+
+def register_event_type(event_type: EventType):
+    def wrapper(cls):
+        EVENT_TYPE_REGISTRY[event_type] = cls
+        return cls
+
+    return wrapper
+
 
 @dataclass
 class Event:
@@ -49,14 +59,3 @@ class Actions:
 
     # Copy events from 👇🏼 to 👇🏼. In practice - usually from removed (mother) cell to added (daughter) cells.
     copy_events: Dict[Cell, List[Cell]] = field(default_factory=dict)
-
-
-EVENT_TYPE_REGISTRY = {}
-
-
-def register_event_type(event_type: EventType):
-    def wrapper(cls):
-        EVENT_TYPE_REGISTRY[event_type] = cls
-        return cls
-
-    return wrapper

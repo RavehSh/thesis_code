@@ -23,6 +23,16 @@ def create_event(
     return cls(event_time, cell, config)
 
 
+# todo in the future maybe change to kwargs - depending on future cell_managers
+def create_cell_manager(
+        manager_type: ManagerType,
+        max_generations: int,
+        max_generation_size: int
+):
+    cls = CELL_TYPE_REGISTRY[manager_type]
+    return cls(max_generations, max_generation_size)
+
+
 def create_sim(
         config,
         initial_cell_kwargs=None,
@@ -30,19 +40,26 @@ def create_sim(
 ) -> Simulation:
     initial_cell_kwargs = initial_cell_kwargs or {}
 
+    # create cell manager
+    cell_manager = create_cell_manager(
+        manager_type=config.manager_type,
+        max_generations=config.max_generations,
+        max_generation_size=config.max_generation_size,
+    )
+
     # create initial cell
     cell = create_cell(
         cell_type=initial_cell_kwargs["cell_type"],
         size=initial_cell_kwargs.get("size", 4.0),
         index=initial_cell_kwargs.get("index", (0, 0)),
         growth_rate=config.growth_rate,
-        cell_manager=initial_cell_kwargs["cell_manager"],
+        cell_manager=cell_manager,
         **initial_cell_kwargs
     )
 
     # create initial event
     event = create_event(
-        event_type = initial_event_kwargs["event_type"],
+        event_type=initial_event_kwargs["event_type"],
         event_time=initial_event_kwargs.get("event_time", 1.0),
         cell=cell,
         config=config

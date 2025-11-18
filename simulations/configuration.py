@@ -1,12 +1,14 @@
 from dataclasses import dataclass
 import numpy as np
+from names import *
 
 
 @dataclass
 class SimulationConfig:
     """ A dataclass for the simulation configuration """
 
-    """Cell number regulations"""
+    """Cell number regulations and index management"""
+    cell_manager_type: ManagerType = ManagerType.LINEAGE
     max_generations: int = 1000
     max_generation_size: int = 1
 

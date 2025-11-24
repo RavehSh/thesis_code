@@ -2,8 +2,8 @@ from typing import Tuple
 from names import *
 from cell import Cell, CELL_TYPE_REGISTRY
 from event import Event, EVENT_TYPE_REGISTRY
+from cell_manager import ICellManager, MANAGER_TYPE_REGISTRY
 from simulation import Simulation
-from cell_manager import ICellManager
 from configuration import SimulationConfig
 
 
@@ -13,7 +13,7 @@ def create_cell(
         index: Tuple[int, int], cell_manager: ICellManager,
         **kwargs) -> Cell:
     cls = CELL_TYPE_REGISTRY[cell_type]
-    return cls(size, birth_time, growth_rate, index, cell_manager, **kwargs)
+    return cls(size=size, birth_time=birth_time, growth_rate=growth_rate, index=index, cell_manager=cell_manager, **kwargs)
 
 
 def create_event(
@@ -29,32 +29,39 @@ def create_cell_manager(
         max_generations: int,
         max_generation_size: int
 ):
-    cls = CELL_TYPE_REGISTRY[manager_type]
+    cls = MANAGER_TYPE_REGISTRY[manager_type]
     return cls(max_generations, max_generation_size)
 
 
 def create_sim(
-        config,
+        config: SimulationConfig,
         initial_cell_kwargs=None,
         initial_event_kwargs=None,
 ) -> Simulation:
-    initial_cell_kwargs = initial_cell_kwargs or {}
-
     # create cell manager
     cell_manager = create_cell_manager(
-        manager_type=config.manager_type,
+        manager_type=config.cell_manager_type,
         max_generations=config.max_generations,
         max_generation_size=config.max_generation_size,
     )
 
     # create initial cell
+    # Copy so we don’t mutate the caller’s dict
+    cell_kwargs = dict(initial_cell_kwargs)
+
+    cell_type: CellType = cell_kwargs.pop("cell_type")
+    size: float = cell_kwargs.pop("size")
+    birth_time: float= cell_kwargs.pop("birth_time")
+    # Possibly add default growth_rate here if needed
+
     cell = create_cell(
-        cell_type=initial_cell_kwargs["cell_type"],
-        size=initial_cell_kwargs.get("size", 4.0),
-        index=initial_cell_kwargs.get("index", (0, 0)),
+        cell_type=cell_type,
+        size=size,
+        birth_time=birth_time,
         growth_rate=config.growth_rate,
+        index=(0, 0),
         cell_manager=cell_manager,
-        **initial_cell_kwargs
+        **cell_kwargs
     )
 
     # create initial event

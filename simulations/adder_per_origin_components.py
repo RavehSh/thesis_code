@@ -7,7 +7,8 @@ from event import Event, Actions, register_event_type
 from configuration import SimulationConfig
 from names import *
 
-@register_cell_type
+
+@register_cell_type(CellType.APO)
 class ApoCell(Cell):
     """ An adder-per-origin model cell"""
 
@@ -42,12 +43,34 @@ class ApoCell(Cell):
         s = params.sig_tii
         gr = self.growth_rate
 
-        # Handle extreme negative noise (todo discuss with group)
+        # Handle extreme negative noise (todo discuss with group) - maybe just run again
         return max(0, np.log((1 + o * d / v)) / gr + np.random.normal(s))
 
     def time_to_next_division(self, sim_params: SimulationConfig) -> float:
         """ Calculate the time until the division corresponding to the current initiation"""
         return sim_params.C_D  # in the basic model - a constant time.
+
+
+@register_cell_type(CellType.APO_SIZE_ADDITIVE_NOISE)
+class ApoSizeAdditiveCell(ApoCell):
+    def generate_daughter(self, daughter_index):
+        return ApoSizeAdditiveCell(self.size / 2, self.time, self.growth_rate, self.num_origins / 2,
+                       index=daughter_index, cell_manager=self.indexer)
+
+    def time_to_next_initiation(self, params: SimulationConfig) -> float:
+        """
+        Compute the time to next initiation
+        :param params: the simulation parameters
+        :return: time to next initiation
+        """
+        d = params.delta_per_origin
+        o = self.num_origins
+        v = self.size
+        s = params.sig_tii * d / params.double_time # changing from time noise to size noise.  todo this is bad
+        gr = self.growth_rate
+
+        # Handle extreme negative noise (todo discuss with group) - maybe just run again
+        return max(0, np.log((1 + (o * d + np.random.normal(s)) / v)) / gr)
 
 
 @register_event_type(EventType.APO_DIV)
@@ -64,6 +87,7 @@ class ApoDivisionEvent(Event):
             remove_cells=[self.cell],
             copy_events={self.cell: new_cells}  # IMPORTANT - continuation of division, initiation, etc. processes
         )
+
 
 @register_event_type(EventType.APO_INIT)
 @dataclass

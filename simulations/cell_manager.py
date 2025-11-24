@@ -33,7 +33,7 @@ class ICellManager:
         pass
 
 
-@register_manager_type
+@register_manager_type(ManagerType.LINEAGE)
 class LineageCellManager(ICellManager):
     """
      A manager for lineages - where relations between cells are of importance.
@@ -44,6 +44,12 @@ class LineageCellManager(ICellManager):
      |  |  |  |
      0  1  2  3
      ...
+
+     For this indexing method, we have the following indices relation - assuming we're at index (i,j):
+        - mother : (i-1, j << 1)
+        - sister : (i  , j ^ 1)
+        - cousin : (i, j ^ 2)
+        - nth degree cousin: (i, j ^ (1 << n))
      """
 
     def __init__(self, max_generations, max_generation_size):
@@ -57,12 +63,6 @@ class LineageCellManager(ICellManager):
     def generate_index(self, mother_index: Tuple[int, int], daughter_param: int) -> Tuple[int, int]:
         """
         Assign daughter cell index based on mother index.
-        For this indexing method, we have the following indices relation - assuming we're at index (i,j):
-
-        - mother : (i-1, j << 1)
-        - sister : (i  , j ^ 1)
-        - cousin : (i, j ^ 2)
-        - nth degree cousin: (i, j ^ (1 << n))
 
         :param mother_index: index of the mother cell
         :param daughter_param: 0 for first daughter, 1 for the second.

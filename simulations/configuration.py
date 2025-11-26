@@ -16,14 +16,14 @@ class SimulationConfig:
     # global_times
     double_time: float = 100.0
     C_D: float = 70.0
-    growth_rate: float = None
 
     """ Adder per origin params"""
     delta_per_origin: float = None
     # temporal noise from initiation to initiation/division
     sig_tii: float = 20.0
 
-    def __post_init__(self):
-        """ Calculate undetermined necessary values """
-        if self.growth_rate is None:
-            self.growth_rate = np.log(2) / self.double_time
+    @property
+    def growth_rate(self):
+        return np.log(2) / self.double_time
+
+

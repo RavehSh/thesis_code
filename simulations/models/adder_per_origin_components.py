@@ -44,7 +44,7 @@ class ApoCell(Cell):
         gr = self.growth_rate
 
         # Handle extreme negative noise (todo discuss with group) - maybe just run again
-        return max(0, np.log((1 + o * d / v)) / gr + np.random.normal(s))
+        return max(0, np.log((1 + o * d / v)) / gr + np.random.normal(scale=s))
 
     def time_to_next_division(self, sim_params: SimulationConfig) -> float:
         """ Calculate the time until the division corresponding to the current initiation"""
@@ -55,7 +55,7 @@ class ApoCell(Cell):
 class ApoSizeAdditiveCell(ApoCell):
     def generate_daughter(self, daughter_index):
         return ApoSizeAdditiveCell(self.size / 2, self.time, self.growth_rate, self.num_origins / 2,
-                       index=daughter_index, cell_manager=self.indexer)
+                                   index=daughter_index, cell_manager=self.indexer)
 
     def time_to_next_initiation(self, params: SimulationConfig) -> float:
         """
@@ -66,11 +66,11 @@ class ApoSizeAdditiveCell(ApoCell):
         d = params.delta_per_origin
         o = self.num_origins
         v = self.size
-        s = params.sig_tii * d / params.double_time # changing from time noise to size noise.  todo this is bad
+        s = params.sig_tii * d / params.double_time  # changing from time noise to size noise.  todo this is bad
         gr = self.growth_rate
 
         # Handle extreme negative noise (todo discuss with group) - maybe just run again
-        return max(0, np.log((1 + (o * d + np.random.normal(s)) / v)) / gr)
+        return max(0, np.log((1 + (o * d + np.random.normal(scale=s)) / v)) / gr)
 
 
 @register_event_type(EventType.APO_DIV)

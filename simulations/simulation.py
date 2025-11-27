@@ -36,7 +36,6 @@ class Simulation:
             # get the earliest incoming event and remove from simulation (from both events and cells_event_dict)
             event_time, _, event = heapq.heappop(self.events)
             self.cells_event_dict[event.cell].remove(event)
-
             # Update simulation time and cell size+time
             self.time = event_time
             event.cell.update_time_and_size(self.time)
@@ -78,3 +77,5 @@ class Simulation:
         events_to_remove = self.cells_event_dict.pop(cell, [])
         # remove events relevant to the cell
         self.events = [x for x in self.events if x[2] not in events_to_remove]
+        # reorder heap
+        heapq.heapify(self.events)

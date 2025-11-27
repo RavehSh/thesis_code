@@ -48,6 +48,11 @@ class ApoCell(Cell):
 
     def time_from_initiation_to_division(self, sim_params: SimulationConfig) -> float:
         """ Calculate the time until the division corresponding to the current initiation"""
+        while True:
+            time = sim_params.C_D + np.random.normal(scale=sim_params.sig_CD)
+            if time > 0:
+                return time
+
         return sim_params.C_D  # in the basic model - a constant time.
 
 
@@ -70,7 +75,10 @@ class ApoSizeAdditiveCell(ApoCell):
         gr = self.growth_rate
 
         # Handle extreme negative noise (todo discuss with group) - maybe just run again
-        return max(0, 1/gr * np.log(1 + (o * d + np.random.normal(scale=s)) / v))
+        while True:
+            time = (1 / gr) * np.log(1 + (o * d + np.random.normal(scale=s)) / v)
+            if time > 0:
+                return time
 
 
 @register_event_type(EventType.APO_DIV)

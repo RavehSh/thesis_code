@@ -1,7 +1,11 @@
-from typing import List, Tuple
+from typing import List, Tuple, TypeVar
 import numpy as np
 from cell_manager import ICellManager
+from configuration import SimulationConfig
 from names import *
+
+
+T = TypeVar("T", bound="Cell")
 
 CELL_TYPE_REGISTRY = {}
 
@@ -40,7 +44,7 @@ class Cell:
         return Cell(self.size / 2, self.time, self.growth_rate,
                     index=daughter_index, cell_manager=self.indexer)
 
-    def divide(self) -> List["Cell"]:
+    def divide(self: T) -> List[T]:
         """
         Divide the cell
         :return: (Possibly empty) List of daughter cells, depending on the cell_manager.
@@ -62,4 +66,5 @@ class Cell:
         self.time = time
 
     def __repr__(self):
-        return f"Cell({self.index} - size={self.size:.2f}, time={self.time:.2f}"
+        return f"Cell({self.index} - size={self.size:.2f}, time={self.time:.2f})"
+

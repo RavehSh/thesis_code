@@ -44,9 +44,9 @@ class ApoCell(Cell):
         gr = self.growth_rate
 
         # Handle extreme negative noise (todo discuss with group) - maybe just run again
-        return max(0, np.log((1 + o * d / v)) / gr + np.random.normal(scale=s))
+        return max(0, 1 / gr * np.log(1 + o * d / v) + np.random.normal(scale=s))
 
-    def time_to_next_division(self, sim_params: SimulationConfig) -> float:
+    def time_from_initiation_to_division(self, sim_params: SimulationConfig) -> float:
         """ Calculate the time until the division corresponding to the current initiation"""
         return sim_params.C_D  # in the basic model - a constant time.
 
@@ -70,7 +70,7 @@ class ApoSizeAdditiveCell(ApoCell):
         gr = self.growth_rate
 
         # Handle extreme negative noise (todo discuss with group) - maybe just run again
-        return max(0, np.log((1 + (o * d + np.random.normal(scale=s)) / v)) / gr)
+        return max(0, 1/gr * np.log(1 + (o * d + np.random.normal(scale=s)) / v))
 
 
 @register_event_type(EventType.APO_DIV)
@@ -100,7 +100,7 @@ class ApoInitiationEvent(Event):
 
         # determine next times according to the Adder Per Origin model
         ti = self.event_time + self.cell.time_to_next_initiation(self.config)
-        td = self.event_time + self.cell.time_to_next_division(self.config)
+        td = self.event_time + self.cell.time_from_initiation_to_division(self.config)
 
         initiation_event = ApoInitiationEvent(event_time=ti, cell=self.cell, config=self.config)
         division_event = ApoDivisionEvent(event_time=td, cell=self.cell, config=self.config)

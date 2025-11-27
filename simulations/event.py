@@ -1,3 +1,4 @@
+from abc import abstractmethod, ABC
 from tkinter import EventType
 from typing import List, Dict
 from dataclasses import dataclass, field
@@ -17,7 +18,7 @@ def register_event_type(event_type: EventType):
 
 
 @dataclass
-class Event:
+class Event(ABC):
     """
     A class representing cell events;
     Consists of an event time, a Cell on which the event occurs,
@@ -28,6 +29,7 @@ class Event:
     cell: Cell
     config: SimulationConfig
 
+    @abstractmethod
     def execute(self) -> "Actions":
         """
         execute the cellular event

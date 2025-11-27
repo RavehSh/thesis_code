@@ -16,11 +16,16 @@ class SimulationConfig:
     # global_times
     double_time: float = 100.0
     C_D: float = 70.0
+    sig_CD: float = 0.0
 
     """ Adder per origin params"""
     delta_per_origin: float = None
     # temporal noise from initiation to initiation/division
     sig_tii: float = 20.0
+
+    """Concurrent process params"""
+    delta_bd: float = 1.0
+    sig_tbd: float = 1.0
 
     @property
     def growth_rate(self):

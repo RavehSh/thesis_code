@@ -33,17 +33,16 @@ class Simulation:
         return: np.array of all simulated cells
         """
         while self.events:
-            # get the earliest incoming event and remove from simulation (from both events and cells_event_dict)
+            # get the earliest incoming event and remove it from the simulation
             event_time, _, event = heapq.heappop(self.events)
             self.cells_event_dict[event.cell].remove(event)
+
             # Update simulation time and cell size+time
             self.time = event_time
             event.cell.update_time_and_size(self.time)
 
-            # execute event
+            # Execute the event and its consecutive actions
             actions = event.execute()
-
-            # Perform follow-up actions returned by event
             for cell in actions.add_cells:
                 self.add_cell(cell)
 
@@ -73,9 +72,9 @@ class Simulation:
 
     def remove_cell(self, cell: Cell):
         """Remove cell from the simulation"""
-        # remove the cell from the dict (pop) and get the events to remove
+        # Drop the cell and get all events related to it
         events_to_remove = self.cells_event_dict.pop(cell, [])
-        # remove events relevant to the cell
+
+        # Filter out events and restore heap order.
         self.events = [x for x in self.events if x[2] not in events_to_remove]
-        # reorder heap
         heapq.heapify(self.events)

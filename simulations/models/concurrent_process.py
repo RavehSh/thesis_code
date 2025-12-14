@@ -79,6 +79,7 @@ class CpInitiationToDivisionTriggerEvent(Event):
 
         if self.cell.ready_to_divide():
             # print(f"I {self.event_time:.2f} {self.cell.index}")
+            self.cell.sizes[REPLICATION_LIMITING] = 1
             events.append(CpDivisionEvent(event_time=self.event_time, cell=self.cell, config=self.config))
 
         return Actions(add_events=events)
@@ -95,6 +96,7 @@ class CpBirthToDivisionTriggerEvent(Event):
 
         if self.cell.ready_to_divide():
             # print(f"B {self.event_time:.2f} {self.cell.index}")
+            self.cell.sizes[REPLICATION_LIMITING] = 0
             events.append(CpDivisionEvent(event_time=self.event_time, cell=self.cell, config=self.config))
 
         return Actions(add_events=events)

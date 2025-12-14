@@ -19,7 +19,7 @@ def from_text_file(path: str) -> pd.DataFrame:
     return df
 
 
-def add_mother_data(df: pd.DataFrame, filter_nans=True) -> pd.DataFrame:
+def add_mother_data(df: pd.DataFrame, filter_nans=False) -> pd.DataFrame:
     df = df.merge(
         df[["Lb", "Lc", "Ld"]],
         how="left",
@@ -30,6 +30,11 @@ def add_mother_data(df: pd.DataFrame, filter_nans=True) -> pd.DataFrame:
 
     if filter_nans:
         df = df.dropna(how="any")
+
+    # Reorder columns so that they appear by chronological order
+    new_columns = [col for col in df.columns if col.endswith("_mother")]
+    old_columns = [col for col in df.columns if not col.endswith("_mother")]
+    df = df[new_columns + old_columns]
 
     # Get rid of the redundant index - we already got the mother data we need
     df = df.drop(columns="m_cell_index")

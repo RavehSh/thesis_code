@@ -74,7 +74,6 @@ class ApoSizeAdditiveCell(ApoCell):
         s = params.sig_tii * d / params.double_time  # changing from time noise to size noise.  todo this is bad
         gr = self.growth_rate
 
-        # Handle extreme negative noise (todo discuss with group) - maybe just run again
         while True:
             time = (1 / gr) * np.log(1 + (o * d + np.random.normal(scale=s)) / v)
             if time > 0:

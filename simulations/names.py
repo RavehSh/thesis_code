@@ -7,6 +7,8 @@ VI = "Vi"
 VC = "Vc"
 VD = "Vd"
 
+REPLICATION_LIMITING = "Replication Limiting"
+
 class CellType(Enum):
     CP = "concurrent_process"
     APO = "adder_per_origin"

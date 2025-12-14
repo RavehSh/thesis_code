@@ -10,12 +10,15 @@ VD = "Vd"
 REPLICATION_LIMITING = "Replication Limiting"
 
 class CellType(Enum):
+    SC = "simple_constriction"
     CP = "concurrent_process"
     APO = "adder_per_origin"
     APO_SIZE_ADDITIVE_NOISE = "adder_per_origin_size_additive_noise"
 
 class EventType(Enum):
-    Cp_Bootstrap = "CP_BOOTSTRAP"
+    SC_DIV = "SC_DIV"
+    SC_CONS = "SC_CONSTRICTION"
+    CP_BOOTSTRAP = "CP_BOOTSTRAP"
     CP_DIVISION_EVENT = "CP_DIV"
     CP_BD_TRIGGER = "CP_BIRTH_TO_DIV_TRIGGER"
     CP_ID_TRIGGER = "CP_INIT_TO_DIV_TRIGGER"

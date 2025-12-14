@@ -125,7 +125,7 @@ class CpDivisionEvent(Event):
     def __repr__(self):
         return f"D:\t {self.event_time:2f} {self.cell.index}"
 
-@register_event_type(EventType.Cp_Bootstrap)
+@register_event_type(EventType.CP_BOOTSTRAP)
 class CpBootstrapEvent(Event):
     cell: CPCell
 

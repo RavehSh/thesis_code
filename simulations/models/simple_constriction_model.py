@@ -1,12 +1,8 @@
-from typing import Tuple
-
 import numpy as np
 
-from cell import register_cell_type, Cell
-from cell_manager import ICellManager
-from configuration import SimulationConfig
-from names import *
-from event import Event, register_event_type, Actions
+from ..cell import register_cell_type, Cell
+from ..names import *
+from ..event import Event, register_event_type, Actions
 
 
 def calc_time_to_next_event(gr: float, size: float, a: float, b: float, s: float):

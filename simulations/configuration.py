@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 import numpy as np
-from names import *
+from .names import *
 
 
 @dataclass

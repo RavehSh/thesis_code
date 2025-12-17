@@ -1,14 +1,12 @@
-from dataclasses import dataclass
 from typing import Tuple
-
 import numpy as np
 
-from cell import register_cell_type
-from cell_manager import ICellManager
-from configuration import SimulationConfig
-from names import *
-from event import Event, register_event_type, Actions
-from models.adder_per_origin_components import ApoCell
+from ..cell import register_cell_type
+from ..cell_manager import ICellManager
+from ..configuration import SimulationConfig
+from ..names import *
+from ..event import Event, register_event_type, Actions
+from adder_per_origin_components import ApoCell
 
 
 @register_cell_type(CellType.CP)

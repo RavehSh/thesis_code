@@ -1,8 +1,8 @@
 from typing import List, Tuple, TypeVar
 import numpy as np
-from cell_manager import ICellManager
-from configuration import SimulationConfig
-from names import *
+from .cell_manager import ICellManager
+from .configuration import SimulationConfig
+from .names import *
 
 
 T = TypeVar("T", bound="Cell")

@@ -1,6 +1,6 @@
 from typing import Tuple
 
-from names import ManagerType
+from .names import ManagerType
 
 MANAGER_TYPE_REGISTRY = {}
 

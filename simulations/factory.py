@@ -1,10 +1,11 @@
 from typing import Tuple
-from names import *
-from cell import Cell, CELL_TYPE_REGISTRY
-from event import Event, EVENT_TYPE_REGISTRY
-from cell_manager import ICellManager, MANAGER_TYPE_REGISTRY
-from simulation import Simulation
-from configuration import SimulationConfig
+
+from .cell import Cell, CELL_TYPE_REGISTRY
+from .event import Event, EVENT_TYPE_REGISTRY
+from .cell_manager import ICellManager, MANAGER_TYPE_REGISTRY
+from .simulation import Simulation
+from .names import *
+from .configuration import SimulationConfig
 
 
 def create_cell(

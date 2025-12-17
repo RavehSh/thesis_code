@@ -1,10 +1,11 @@
 from abc import abstractmethod, ABC
-from tkinter import EventType
 from typing import List, Dict
 from dataclasses import dataclass, field
-from cell import Cell
-from configuration import SimulationConfig
 from copy import copy
+
+from .names import EventType
+from .cell import Cell
+from .configuration import SimulationConfig
 
 EVENT_TYPE_REGISTRY = {}
 

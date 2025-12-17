@@ -3,9 +3,9 @@ import heapq
 import numpy as np
 import itertools
 
-from cell import Cell
-from event import Event
-from configuration import SimulationConfig
+from .cell import Cell
+from .event import Event
+from .configuration import SimulationConfig
 
 
 class Simulation:

@@ -1,11 +1,12 @@
 from dataclasses import dataclass
 import numpy as np
 from typing import Tuple
-from cell import Cell, register_cell_type
-from cell_manager import ICellManager
-from event import Event, Actions, register_event_type
-from configuration import SimulationConfig
-from names import *
+
+from ..cell import Cell, register_cell_type
+from ..cell_manager import ICellManager
+from ..event import Event, Actions, register_event_type
+from ..configuration import SimulationConfig
+from ..names import *
 
 
 @register_cell_type(CellType.APO)

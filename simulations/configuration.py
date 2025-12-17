@@ -28,16 +28,14 @@ class SimulationConfig:
     sig_tbd: float = 1.0
 
     """ Simple Constriction params """
-    s_bc = None
-    b_bc = None
-    a_bc = None
+    s_bc: float = None
+    b_bc: float = None
+    a_bc: float = None
 
-    a_cd = None
-    b_cd = None
-    s_cd = None
+    a_cd: float = None
+    b_cd: float = None
+    s_cd: float = None
 
     @property
     def growth_rate(self):
         return np.log(2) / self.double_time
-
-

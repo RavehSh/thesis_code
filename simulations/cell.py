@@ -4,7 +4,6 @@ from .cell_manager import ICellManager
 from .configuration import SimulationConfig
 from .names import *
 
-
 T = TypeVar("T", bound="Cell")
 
 CELL_TYPE_REGISTRY = {}
@@ -20,7 +19,8 @@ def register_cell_type(cls_name: CellType):
 
 class Cell:
     def __init__(self, size: float, birth_time: float, growth_rate: float,
-                 index: Tuple[int, int], cell_manager: ICellManager) -> None:
+                 index: Tuple[int, int], cell_manager: ICellManager,
+                 **kwargs) -> None:
         """
         Create a new cell
         :param size: size at birth
@@ -67,4 +67,3 @@ class Cell:
 
     def __repr__(self):
         return f"Cell({self.index} - size={self.size:.2f}, time={self.time:.2f})"
-

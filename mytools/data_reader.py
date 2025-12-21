@@ -12,13 +12,14 @@ MOTHER_INDEX = "m_cell_index"
 SOURCE_DICT = {
     INDEX: ["CCLnr"],
     MOTHER_INDEX: ["MCellCCLnr"],
-    LB: ["Lbirth","Lb","Vb"],
-    LC: ["LcAuto","Lc","Vc"],
-    LD: ["Ldiv","Ld","Vd"]
+    LB: ["Lb", "Lbirth", "Vb"],
+    LC: ["Lc", "LcAuto", "Vc"],
+    LD: ["Ld", "Ldiv", "Vd"]
 }
 
 # Dictionary to transform raw data names into work names
-COLUMN_DICT = {item: name for name,lst in SOURCE_DICT.items() for item in lst}
+COLUMN_DICT = {item: name for name, lst in SOURCE_DICT.items() for item in lst}
+
 
 def from_text_file(path: str) -> pd.DataFrame:
     df = pd.read_csv(path, sep="\t")
@@ -31,7 +32,7 @@ def from_text_file(path: str) -> pd.DataFrame:
 
 def add_mother_data(df: pd.DataFrame, filter_nans=False) -> pd.DataFrame:
     df = df.merge(
-        df[[LB,LC,LD]],
+        df[[LB, LC, LD]],
         how="left",
         left_on=MOTHER_INDEX,
         right_index=True,

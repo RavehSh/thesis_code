@@ -15,4 +15,7 @@ data/
 # Output files
 out/
 
+# Notebooks
+Notebooks/
+
 run_tests.py

@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import matplotlib.pyplot as plt
 from typing import Tuple
 
 
@@ -17,6 +18,25 @@ def linear_regression_coefficients(X, Y) -> tuple:
     x = valid.iloc[:, 0]
     y = valid.iloc[:, 1]
     return np.polyfit(x, y, 1)
+
+def plot_heatmap(df, title,vmin=-1,vmax=1,show_values = True, label="Correlation"):
+    plt.imshow(df, cmap='coolwarm', vmin=vmin, vmax=vmax)
+    plt.colorbar(label=label)
+    plt.xticks(ticks=range(len(df)), labels=df.columns, rotation=90)
+    plt.yticks(ticks=range(len(df)), labels=df.index)
+    plt.title(title)
+    plt.tight_layout()
+    if show_values:
+        for i in range(df.shape[0]):      # row index
+            for j in range(df.shape[1]):  # column index
+                plt.text(
+                    j,                    # x-position (column)
+                    i,                    # y-position (row)
+                    f"{df.iloc[i, j]:.3f}",
+                    ha="center", va="center",
+                    fontsize=7, color="black"
+                )
+
 
 
 def get_conditioned_variable(X, Y):

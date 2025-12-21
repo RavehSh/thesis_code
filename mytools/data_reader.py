@@ -1,29 +1,39 @@
 import pandas as pd
 
-# Dictionary to transform raw data names into work names
-COLUMN_DICT = {
-    "CCLnr": "cell_index",
-    "MCellCCLnr": "m_cell_index",
-    "Lbirth": "Lb",
-    "LcAuto": "Lc",
-    "Ldiv": "Ld",
+# region constants
+LB = "Lb"
+LC = "Lc"
+LD = "Ld"
+INDEX = "cell_index"
+MOTHER_INDEX = "m_cell_index"
+# endregion
+
+# Standard_Name: [possible names in input] - updated regularly.
+SOURCE_DICT = {
+    INDEX: ["CCLnr"],
+    MOTHER_INDEX: ["MCellCCLnr"],
+    LB: ["Lbirth","Lb","Vb"],
+    LC: ["LcAuto","Lc","Vc"],
+    LD: ["Ldiv","Ld","Vd"]
 }
 
+# Dictionary to transform raw data names into work names
+COLUMN_DICT = {item: name for name,lst in SOURCE_DICT.items() for item in lst}
 
 def from_text_file(path: str) -> pd.DataFrame:
     df = pd.read_csv(path, sep="\t")
     columns = [col for col in COLUMN_DICT.keys() if col in df.columns]
     df = df[columns]
     df = df.rename(columns=COLUMN_DICT)
-    df = df.set_index("cell_index")
+    df = df.set_index(INDEX)
     return df
 
 
 def add_mother_data(df: pd.DataFrame, filter_nans=False) -> pd.DataFrame:
     df = df.merge(
-        df[["Lb", "Lc", "Ld"]],
+        df[[LB,LC,LD]],
         how="left",
-        left_on="m_cell_index",
+        left_on=MOTHER_INDEX,
         right_index=True,
         suffixes=("", "_mother")
     )
@@ -37,6 +47,6 @@ def add_mother_data(df: pd.DataFrame, filter_nans=False) -> pd.DataFrame:
     df = df[new_columns + old_columns]
 
     # Get rid of the redundant index - we already got the mother data we need
-    df = df.drop(columns="m_cell_index")
+    df = df.drop(columns=MOTHER_INDEX)
 
     return df

@@ -11,7 +11,7 @@ MOTHER_INDEX = "m_cell_index"
 # Standard_Name: [possible names in input] - updated regularly.
 SOURCE_DICT = {
     INDEX: ["CCLnr"],
-    MOTHER_INDEX: ["MCellCCLnr"],
+    MOTHER_INDEX: ["MCellCCLnr","MotherCCLnr"],
     LB: ["Lb", "Lbirth", "Vb"],
     LC: ["Lc", "LcAuto", "Vc"],
     LD: ["Ld", "Ldiv", "Vd"]
@@ -21,8 +21,14 @@ SOURCE_DICT = {
 COLUMN_DICT = {item: name for name, lst in SOURCE_DICT.items() for item in lst}
 
 
-def from_text_file(path: str) -> pd.DataFrame:
-    df = pd.read_csv(path, sep="\t")
+def from_file(path: str, sheet_name=None) -> pd.DataFrame:
+    if path.endswith(".csv") or path.endswith(".txt"):
+        df = pd.read_csv(path, sep="\t")
+    elif path.endswith(".xlsx"):
+        df = pd.read_excel(path, sheet_name=sheet_name)
+    else:
+        raise ValueError(f"Unsupported file format: {path}")
+
     columns = [col for col in COLUMN_DICT.keys() if col in df.columns]
     df = df[columns]
     df = df.rename(columns=COLUMN_DICT)

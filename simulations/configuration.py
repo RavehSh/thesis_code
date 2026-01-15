@@ -44,6 +44,8 @@ class SimulationConfig:
     b_ii: float = None
     s_ii: float = None
 
+    vi_0: float = None
+
     @property
     def growth_rate(self):
         return np.log(2) / self.double_time

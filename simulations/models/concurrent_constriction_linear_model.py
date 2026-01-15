@@ -184,19 +184,22 @@ class CclDivisionEvent(Event):
 
 
 @register_event_type(EventType.CCL_BOOTSTRAP)
-class CpBootstrapEvent(Event):
+class CclBootstrapEvent(Event):
     cell: CclCell
 
-    def __init__(self, event_time: float, cell: CclCell, config: SimulationConfig,
-                 t_bd: float = None, ti: float = None):
-        super().__init__(event_time, cell, config)
-        self.t_bd = t_bd or self.event_time + self.cell.time_from_birth_to_constriction(self.config)
-        self.ti = ti or self.event_time + self.cell.time_to_next_initiation(self.config)
-
     def execute(self) -> "Actions":
+        gr = self.config.growth_rate
+
+        if self.config.vi_0 is not None:
+            ti = self.event_time + 1 / gr * np.log(self.config.vi_0 / self.cell.size)
+        else:
+            ti = self.event_time + self.cell.time_to_next_initiation(self.config)
+
+        t_bd = self.event_time + self.cell.time_from_birth_to_constriction(self.config)
+
         events = [
-            CclBirthToConstrictionTriggerEvent(event_time=self.t_bd, cell=self.cell, config=self.config),
-            CclInitiationEvent(event_time=self.ti, cell=self.cell, config=self.config),
+            CclBirthToConstrictionTriggerEvent(event_time=t_bd, cell=self.cell, config=self.config),
+            CclInitiationEvent(event_time=ti, cell=self.cell, config=self.config),
         ]
 
         return Actions(add_events=events)

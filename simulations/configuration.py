@@ -28,13 +28,21 @@ class SimulationConfig:
     sig_tbd: float = 1.0
 
     """ Simple Constriction params """
-    s_bc: float = None
-    b_bc: float = None
     a_bc: float = None
+    b_bc: float = None
+    s_bc: float = None
 
     a_cd: float = None
     b_cd: float = None
     s_cd: float = None
+
+    a_ic: float = None
+    b_ic: float = None
+    s_ic: float = None
+
+    a_ii: float = None
+    b_ii: float = None
+    s_ii: float = None
 
     @property
     def growth_rate(self):

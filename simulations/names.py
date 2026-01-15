@@ -10,12 +10,19 @@ VD = "Vd"
 REPLICATION_LIMITING = "Replication Limiting"
 
 class CellType(Enum):
+    CCL = "concurrent_constriction_linear"
     SC = "simple_constriction"
     CP = "concurrent_process"
     APO = "adder_per_origin"
     APO_SIZE_ADDITIVE_NOISE = "adder_per_origin_size_additive_noise"
 
 class EventType(Enum):
+    CCL_BOOTSTRAP = "CCL_BOOTSTRAP"
+    CCL_DIVISION_EVENT = "CCL_DIV"
+    CCL_CONSTRICT = "CCL_CONSTRICTION"
+    CCL_IC_TRIGGER = "CCL_INIT_TO_CONS_TRIGGER"
+    CCL_BC_TRIGGER = "CCL_BIRTH_TO_CONS_TRIGGER"
+    CCL_INITIATE = "CCL_INIT"
     SC_DIV = "SC_DIV"
     SC_CONS = "SC_CONSTRICTION"
     CP_BOOTSTRAP = "CP_BOOTSTRAP"

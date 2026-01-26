@@ -1,13 +1,13 @@
 from typing import Tuple
 import numpy as np
 
-from ..cell import Cell, register_cell_type
+from ..cell import register_cell_type
 from ..cell_manager import ICellManager
 from ..configuration import SimulationConfig
 from ..names import *
 from ..event import Event, register_event_type, Actions
 from ..size_helper import additive_size_linear
-from adder_per_origin_components import ApoCell
+from .adder_per_origin_components import ApoCell
 
 
 @register_cell_type(CellType.CCL)
@@ -18,7 +18,7 @@ class CclCell(ApoCell):
                  spare_initiations: int = 0,
                  **kwargs):
 
-        super().__init__(size, birth_time, growth_rate, index, num_origins, cell_manager, **kwargs)
+        super().__init__(size, birth_time, growth_rate, num_origins, index, cell_manager, **kwargs)
 
         self.spare_initiations = spare_initiations
         self.birth_to_constriction_ready = False
@@ -123,7 +123,7 @@ class CclBirthToConstrictionTriggerEvent(Event):
         if self.cell.ready_to_constrict():
             # print(f"B {self.event_time:.2f} {self.cell.index}")
             self.cell.sizes[REPLICATION_LIMITING] = 0
-            events.append(CclDivisionEvent(event_time=self.event_time, cell=self.cell, config=self.config))
+            events.append(CclConstrictionEvent(event_time=self.event_time, cell=self.cell, config=self.config))
 
         return Actions(add_events=events)
 
@@ -155,7 +155,7 @@ class CclConstrictionEvent(Event):
 
     def execute(self) -> "Actions":
         self.cell.constrict()
-        td = self.event_time + self.cell.time_from_initiation_to_constriction(self.config)
+        td = self.event_time + self.cell.time_from_constriction_to_division(self.config)
         division_event = CclDivisionEvent(event_time=td, cell=self.cell, config=self.config)
 
         return Actions(add_events=[division_event])

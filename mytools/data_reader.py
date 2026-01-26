@@ -4,26 +4,30 @@ import pandas as pd
 LB = "Lb"
 LC = "Lc"
 LD = "Ld"
+LI = "Li"
 INDEX = "cell_index"
 MOTHER_INDEX = "m_cell_index"
 # endregion
 
 # Standard_Name: [possible names in input] - updated regularly.
 SOURCE_DICT = {
-    INDEX: ["CCLnr"],
-    MOTHER_INDEX: ["MCellCCLnr","MotherCCLnr"],
+    INDEX: ["CCLnr", "cell_index"],
+    MOTHER_INDEX: ["MCellCCLnr", "MotherCCLnr","m_cell_index"],
     LB: ["Lb", "Lbirth", "Vb"],
     LC: ["Lc", "LcAuto", "Vc"],
     LD: ["Ld", "Ldiv", "Vd"]
 }
+BASIC_LI_LIST = ["Li", "Vi", "Lri"]
+LI_SOURCE_DICT = {f"{LI}_{i}": [f"{item}{i}" for item in BASIC_LI_LIST] +
+                               [f"{item}_{i}" for item in BASIC_LI_LIST] for i in range(1, 4)}
+SOURCE_DICT.update(LI_SOURCE_DICT)
 
 # Dictionary to transform raw data names into work names
 COLUMN_DICT = {item: name for name, lst in SOURCE_DICT.items() for item in lst}
 
-
-def from_file(path: str, sheet_name=None) -> pd.DataFrame:
+def from_file(path: str, sheet_name=None, sep="\t") -> pd.DataFrame:
     if path.endswith(".csv") or path.endswith(".txt"):
-        df = pd.read_csv(path, sep="\t")
+        df = pd.read_csv(path, sep=sep)
     elif path.endswith(".xlsx"):
         df = pd.read_excel(path, sheet_name=sheet_name)
     else:

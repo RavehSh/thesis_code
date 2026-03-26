@@ -5,9 +5,11 @@ LB = "Lb"
 LC = "Lc"
 LD = "Ld"
 LI = "Li"
+LN = "Ln"
 LI1, LI2, LI3 = "Li1", "Li2", "Li3"
 INDEX = "cell_index"
 MOTHER_INDEX = "m_cell_index"
+GR = "growth_rate"
 # endregion
 
 # Standard_Name: [possible names in input] - updated regularly.
@@ -16,7 +18,9 @@ SOURCE_DICT = {
     MOTHER_INDEX: ["MCellCCLnr", "MotherCCLnr", "m_cell_index"],
     LB: ["Lb", "Lbirth", "Vb"],
     LC: ["Lc", "LcAuto", "Vc"],
-    LD: ["Ld", "Ldiv", "Vd"]
+    LD: ["Ld", "Ldiv", "Vd"],
+    LN: ["Ln","Vn"],
+    GR: ["mu"]
 }
 BASIC_LI_LIST = ["Li", "Vi", "Lri"]
 LI_SOURCE_DICT = {f"{LI}{i}": [f"{item}{i}" for item in BASIC_LI_LIST] +
@@ -35,6 +39,13 @@ def from_file(path: str, sheet_name=None, sep="\t") -> pd.DataFrame:
     else:
         raise ValueError(f"Unsupported file format: {path}")
 
+    columns = [col for col in COLUMN_DICT.keys() if col in df.columns]
+    df = df[columns]
+    df = df.rename(columns=COLUMN_DICT)
+    df = df.set_index(INDEX)
+    return df
+
+def rename_df_cols(df: pd.DataFrame) -> pd.DataFrame:
     columns = [col for col in COLUMN_DICT.keys() if col in df.columns]
     df = df[columns]
     df = df.rename(columns=COLUMN_DICT)

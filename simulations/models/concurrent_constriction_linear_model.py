@@ -81,9 +81,11 @@ class CclCell(ApoCell):
 
     def trigger_birth_to_constriction(self):
         self.birth_to_constriction_ready = True
+        self.sizes["bc_size"] = self.size
 
     def trigger_initiation_to_constriction(self):
         self.spare_initiations += 1
+        self.sizes["ic_size"] = self.size # todo can be problem if 2 triggers
 
     def ready_to_constrict(self) -> bool:
         return (self.spare_initiations > 0) and self.birth_to_constriction_ready

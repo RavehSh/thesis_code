@@ -44,6 +44,7 @@ class SimulationConfig:
     b_ii: float = None
     s_ii: float = None
 
+    vb_0: float =None
     vi_0: float = None
 
     @property

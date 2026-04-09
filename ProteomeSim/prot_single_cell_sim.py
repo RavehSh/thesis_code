@@ -1,0 +1,156 @@
+import numpy as np
+from matplotlib import pyplot as plt
+from matplotlib.pyplot import title
+from scipy import optimize
+
+AN = 1e-3
+AT = 1e-4
+kt0 = 2.6
+kn_low, kn_high = 4.8, 10
+pR_min, pR_max = 0.049, 0.55
+mu_ns, mu_X = 0, 0
+alpha, beta = 4.5, 1.1  # actually gamma*(alpha,beta)
+
+f = lambda a: 1 / (1 + (a / AN) ** 2)
+f_prime = lambda a: -2 * a / AN ** 2 / (1 + (a / AN) ** 2) ** 2
+g = lambda a: (a / AT) ** 2 / (1 + (a / AT) ** 2)
+g_prime = lambda a: 2 * a / AT ** 2 / (1 + (a / AT) ** 2) ** 2
+
+_f_R = lambda a: (-f_prime(a) * g(a) * pR_max + f(a) * g_prime(a) * pR_min) / (-f_prime(a) * g(a) + f(a) * g_prime(a))
+_f_X = lambda a: alpha * (pR_max - _f_R(a)) + beta
+
+_kn0 = lambda c: kn_high if c else kn_low
+_kn = lambda c, a: _kn0(c) * f(a)
+_kt = lambda a: kt0 * g(a)
+
+_Jt = lambda a, pR: _kt(a) * (pR - pR_min)
+_kappa = lambda a, pR: _Jt(a, pR) - mu_ns
+
+
+def dpR_dt(pR, a):
+    return _Jt(a, pR) * (_f_R(a) - pR)
+
+
+def dpX_dt(pR, pX, a):
+    return _Jt(a, pR) * (_f_X(a) - pX) - (mu_X - mu_ns) * pX
+
+
+def dAdt(pR, pX, a, c):
+    return _kn(c, a) * (pR_max - pR) - _kt(a) * (pR - pR_min) + mu_ns
+    # return _kn(c, a) * (pR_max + beta - pR-pX) - _kt(a) * (pR - pR_min) + mu_ns
+
+
+def dXdt(a, pR, X, V):
+    return _f_X(a) * (_kappa(a, pR) + mu_ns) * V - mu_X * X
+
+
+def dVdt(a, pR, V):
+    return _kappa(a, pR) * V
+
+
+def c_t(t: float) -> bool:
+    return 0 <= t <= 4
+
+
+def steady_state_func(x):
+    """
+    x[0]=a, x[1]=pR
+    function for calculating a,pR values at steady state.
+    returns the difference between R production and pR
+    """
+    a, pR = x[0], x[1]
+    return [_f_R(a) - pR, dAdt(pR, 0, a, False)]  # calculate steady state at low nutrition
+
+
+def get_initial_values():
+    """
+    calculate steady_state initial values for a,pR
+    returns: a,pR
+    """
+    root = optimize.fsolve(steady_state_func, [1e-5, 0.3])  # initial guess
+    return [root[0], root[1]]
+
+
+def simulate(init_state):
+    t = np.linspace(-2, 6, 80000)
+    dt = t[1] - t[0]
+    a0, pR0, X0, V0 = init_state  # todo unnecessary initial value
+    a0, pR0 = get_initial_values()
+
+    a = np.zeros_like(t)
+    pR = np.zeros_like(t)
+    pX = np.zeros_like(t)
+    fR = np.zeros_like(t)
+    fX = np.zeros_like(t)
+    X = np.zeros_like(t)
+    V = np.zeros_like(t)
+    kappa = np.zeros_like(t)
+    a[0] = a0
+    pR[0] = pR0
+    pX[0] = 0.3
+    fR[0] = _f_R(a0)
+    fX[0] = _f_X(a0)
+    X[0] = X0
+    V[0] = V0
+    kappa[0] = _kappa(a0, pR0)
+
+    for i in range(1, len(t)):
+        a[i] = a[i - 1] + dt * dAdt(pR[i - 1], pX[i - 1], a[i - 1], c_t(t[i - 1]))
+        pR[i] = pR[i - 1] + dt * dpR_dt(pR[i - 1], a[i - 1])
+        pX[i] = pX[i - 1] + dt * dpX_dt(pR[i - 1], pX[i - 1], a[i - 1])
+        fR[i] = _f_R(a[i])
+        fX[i] = _f_X(a[i])
+        X[i] = X[i - 1] + dt * dXdt(a[i - 1], pR[i - 1], X[i - 1], V[i - 1])
+        V[i] = V[i - 1] + dt * dVdt(a[i - 1], pR[i - 1], V[i - 1])
+        kappa[i] = _kappa(a[i], pR[i])
+
+    # plt.plot(t, fR)
+    # plt.plot(t, pR)
+    ax0 = plt.subplot()
+    ax0.plot(t, a, color='blue')
+    ax0.set_ylabel('A', color='blue')
+    ax0.set_xlabel('t')
+    #
+    ax1 = ax0.twinx()
+    ax1.plot(t, fR, color='red')
+    ax1.set_ylabel('$\kappa$', color='red')
+    plt.show()
+
+
+def main():
+    # simulate([0, 0, 0, 0])
+    global pR_max
+
+    fUs = [0.005, 0.01, 0.037, 0.073, 0.108, 0.144]
+    colours = ["blue", "green","cyan", "orange", "red", "purple"]
+    ks = np.zeros_like(fUs)
+    AUs = np.zeros_like(fUs)
+    pR_max0 = pR_max
+    for i, fU in enumerate(fUs):
+        pR_max = pR_max0 - fU
+        a, pR = get_initial_values()
+        k = _kappa(a, pR)
+        ks[i] = k
+        AUs[i] = ks[i] * fU
+
+        # plot variance inside strain:
+        k_var = np.linspace(0.7, 1.3, 7) * k
+        AU_var = fU * k_var
+        plt.plot( AU_var,k_var,marker='o',linestyle="-",markersize=5,color=colours[i])
+
+    # plt.plot(fUs, ks)
+    # plt.title("k vs. fU")
+    # plt.show()
+
+    plt.plot(AUs, ks, marker='o', linestyle="-", markersize=10, color="black")
+    plt.title("k vs. AU")
+    plt.ylabel("growth rate $\kappa$")
+    plt.xlabel("Gene activity $A_U$")
+
+    labels = [f"$f_U$={x}" for x in fUs]+["Population line"]
+    plt.legend(labels)
+    plt.show()
+
+
+if __name__ == "__main__":
+    main()

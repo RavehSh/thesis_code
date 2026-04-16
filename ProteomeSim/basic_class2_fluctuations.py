@@ -90,7 +90,7 @@ def main():
         ax2.plot(t, c2r, color=colour, linestyle="--")
 
     ax1.set_title("$+Ydiv$")
-    ax1.set_title("$-Ydiv$")
+    ax2.set_title("$-Ydiv$")
     # ax1.legend(["P1 C","P1 A","P4 C","P4 A","P7 C","P7 A"])
     # ax2.legend(["P1 C","P1 A","P4 C","P4 A","P7 C","P7 A"])
     plt.tight_layout()

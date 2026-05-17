@@ -122,6 +122,56 @@ def simulate(init_state):
     return pd.DataFrame({"a": a, "pR": pR, "pX": pX, "fR": fR, "fX": fX, "X": X, "V": V, "Kappa": kappa})
 
 
+def simulate_with_noise(init_state, nutrition_func=c_t):
+    t = np.linspace(-2, 0, 1000)
+    dt = t[1] - t[0]
+    a0, pR0, X0, V0 = init_state  # todo unnecessary initial value
+    a0, pR0 = get_initial_values(nutrition=nutrition_func(t[0]))
+
+    a = np.zeros_like(t)
+    pR = np.zeros_like(t)
+    pX = np.zeros_like(t)
+    fR = np.zeros_like(t)
+    fX = np.zeros_like(t)
+    X = np.zeros_like(t)
+    V = np.zeros_like(t)
+    kappa = np.zeros_like(t)
+    a[0] = a0
+    pR[0] = pR0
+    pX[0] = 0.3
+    fR[0] = _f_R(a0)
+    fX[0] = _f_X(a0)
+    X[0] = X0
+    V[0] = V0
+    kappa[0] = _kappa(a0, pR0)
+
+    for i in range(1, len(t)):
+        # Here the noise comes into the picture
+        pR_eff = pR[i - 1] - np.random.normal(0, 0.15)
+        a[i] = a[i - 1] + dt*dAdt(pR[i - 1], pX[i - 1], a[i - 1], nutrition_func(t[i - 1]))
+        pR[i] = pR[i - 1] + dt*dpR_dt(pR_eff, a[i - 1])
+        pX[i] = pX[i - 1] + dt*dpX_dt(pR_eff, pX[i - 1], a[i - 1])
+        fR[i] = _f_R(a[i])
+        fX[i] = _f_X(a[i])
+        X[i] = X[i - 1] + dt*dXdt(a[i - 1], pR_eff, X[i - 1], V[i - 1])
+        V[i] = V[i - 1] + dt*dVdt(a[i - 1], pR_eff, V[i - 1])
+        kappa[i] = _kappa(a[i], pR[i])
+
+    # plt.plot(t, fR)
+    # plt.plot(t, pR)
+    # ax0 = plt.subplot()
+    # ax0.plot(t, a, color='blue')
+    # ax0.set_ylabel('A', color='blue')
+    # ax0.set_xlabel('t')
+    # #
+    # ax1 = ax0.twinx()
+    # ax1.plot(t, fR, color='red')
+    # ax1.set_ylabel('$\kappa$', color='red')
+    # plt.show()
+
+    return pd.DataFrame({"a": a, "pR": pR, "pX": pX, "fR": fR, "fX": fX, "X": X, "V": V, "Kappa": kappa})
+
+
 def simulate_and_plot_simpsons_paradox():
     """Recreate the colorful graph from the elife review"""
     global pR_max
@@ -158,16 +208,23 @@ def simulate_and_plot_simpsons_paradox():
 
 
 def main():
-    a_low, pR_low = get_initial_values(False)
-    a_high, pR_high = get_initial_values(True)
+    df_low = simulate_with_noise([0, 0, 0, 0], nutrition_func=lambda t: False)
+    df_high = simulate_with_noise([0, 0, 0, 0], nutrition_func=lambda t: True)
+    pR_low, kappa_low = df_low["pR"], df_low["Kappa"]
+    pR_high, kappa_high = df_high["pR"], df_high["Kappa"]
 
-    k_low = _kappa(a=a_low, pR=pR_low)
-    k_high = _kappa(a=a_high, pR=pR_high)
-
-    plt.plot([pR_low,pR_high],[k_low,k_high], marker='o', linestyle="-", markersize=5, color="black")
+    plt.plot(kappa_low, pR_low, '.', color="blue")
+    plt.plot(kappa_high, pR_high, '.', color="red")
     plt.show()
 
-
+    # a_low, pR_low = get_initial_values(False)
+    # a_high, pR_high = get_initial_values(True)
+    #
+    # k_low = _kappa(a=a_low, pR=pR_low)
+    # k_high = _kappa(a=a_high, pR=pR_high)
+    #
+    # plt.plot([pR_low, pR_high], [k_low, k_high], marker='o', linestyle="-", markersize=5, color="black")
+    # plt.show()
 
 
 if __name__ == "__main__":

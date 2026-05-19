@@ -26,15 +26,15 @@ SQRT_DT = np.sqrt(DT)
 # ── Parameter configuration ────────────────────────────────────────────────────
 # (id, display label, default value, slider min, slider max, log-scale?)
 PARAM_CFG = [
-    ("AN",      "A_N",             1e-3,  1e-5, 5e-3,  True),
-    ("AT",      "A_T",             1e-4,  1e-6, 5e-4,  True),
-    ("kt0",     "k_t0",            2.6,   0.1,  10.0,  False),
-    ("kn_low",  "k_n (low nut.)",  4.8,   0.1,  20.0,  False),
-    ("kn_high", "k_n (high nut.)", 10.0,  1.0,  50.0,  False),
-    ("pR_min",  "p_R,min",         0.049, 0.001, 0.25, False),
-    ("pR_max",  "p_R,max",         0.55,  0.2,  1.0,   False),
-    ("alpha",   "α  (pX only)",    4.5,   0.1,  20.0,  False),
-    ("beta",    "β  (pX only)",    1.1,   0.1,  10.0,  False),
+    ("AN", "A_N", 1e-3, 1e-5, 5e-3, True),
+    ("AT", "A_T", 1e-4, 1e-6, 5e-4, True),
+    ("kt0", "k_t0", 2.6, 0.1, 10.0, False),
+    ("kn_low", "k_n (low nut.)", 4.8, 0.1, 20.0, False),
+    ("kn_high", "k_n (high nut.)", 10.0, 1.0, 50.0, False),
+    ("pR_min", "p_R,min", 0.049, 0.001, 0.25, False),
+    ("pR_max", "p_R,max", 0.55, 0.2, 1.0, False),
+    ("alpha", "α  (pX only)", 4.5, 0.1, 20.0, False),
+    ("beta", "β  (pX only)", 1.1, 0.1, 10.0, False),
 ]
 
 # Upper bound for noise σ (diffusion coefficient) of each parameter
@@ -44,13 +44,8 @@ _NOISE_MAX = {
     "pR_min": 0.02, "pR_max": 0.1,
     "alpha": 2.0, "beta": 0.5,
     "fR": 0.1,
-    "pR": 8.0,
-    "a":  5e-4,
+    "a": 5e-4,
 }
-
-# Intrinsic pR noise default σ: calibrated so per-step noise ≈ 0.15,
-# matching the original simulate_with_noise convention (but now √dt-scaled).
-_DEFAULT_SIGMA_PR = round(0.15 / SQRT_DT, 1)  # ≈ 3.4
 
 
 # ── Model ──────────────────────────────────────────────────────────────────────
@@ -65,14 +60,14 @@ def _get_steady_state(params: dict, nutrition: bool) -> tuple:
     def eqs(x):
         a = max(float(x[0]), 1e-12)
         pR = float(x[1])
-        f   = 1.0 / (1.0 + (a / AN) ** 2)
-        fp  = -2 * a / AN**2 / (1.0 + (a / AN) ** 2) ** 2
-        g   = (a / AT) ** 2 / (1.0 + (a / AT) ** 2)
-        gp  = 2 * a / AT**2 / (1.0 + (a / AT) ** 2) ** 2
-        den = -fp * g + f * gp
-        fR  = (-fp * g * pR_max + f * gp * pR_min) / den if abs(den) > 1e-20 else 0.3
+        f = 1.0/(1.0 + (a/AN)**2)
+        fp = -2*a/AN**2/(1.0 + (a/AN)**2)**2
+        g = (a/AT)**2/(1.0 + (a/AT)**2)
+        gp = 2*a/AT**2/(1.0 + (a/AT)**2)**2
+        den = -fp*g + f*gp
+        fR = (-fp*g*pR_max + f*gp*pR_min)/den if abs(den) > 1e-20 else 0.3
         return [fR - pR,
-                kn0 * f * (pR_max - pR) - kt0 * g * (pR - pR_min)]
+                kn0*f*(pR_max - pR) - kt0*g*(pR - pR_min)]
 
     try:
         sol, _, ier, _ = optimize.fsolve(eqs, [1e-5, 0.3], full_output=True)
@@ -84,11 +79,11 @@ def _get_steady_state(params: dict, nutrition: bool) -> tuple:
 
 
 def simulate_population(
-    params: dict,
-    noise_sigmas: dict,
-    nutrition: bool,
-    n_cells: int,
-    n_steps: int,
+        params: dict,
+        noise_sigmas: dict,
+        nutrition: bool,
+        n_cells: int,
+        n_steps: int,
 ) -> tuple:
     """
     Vectorised Euler-Maruyama SDE for n_cells independent cells.
@@ -98,63 +93,63 @@ def simulate_population(
 
     Returns (pR, kappa) arrays of shape (n_cells,).
     """
-    AN = params["AN"]; AT = params["AT"]; kt0 = params["kt0"]
+    AN = params["AN"];
+    AT = params["AT"];
+    kt0 = params["kt0"]
     kn0 = params["kn_high"] if nutrition else params["kn_low"]
-    pR_min = params["pR_min"]; pR_max = params["pR_max"]
+    pR_min = params["pR_min"];
+    pR_max = params["pR_max"]
 
     # Per-step standard deviations
-    s_AN    = noise_sigmas.get("AN",    0.0) * SQRT_DT
-    s_AT    = noise_sigmas.get("AT",    0.0) * SQRT_DT
-    s_kt0   = noise_sigmas.get("kt0",   0.0) * SQRT_DT
-    s_kn    = noise_sigmas.get("kn_high" if nutrition else "kn_low", 0.0) * SQRT_DT
-    s_pRmin = noise_sigmas.get("pR_min", 0.0) * SQRT_DT
-    s_pRmax = noise_sigmas.get("pR_max", 0.0) * SQRT_DT
-    s_pR    = noise_sigmas.get("pR",     0.0) * SQRT_DT  # intrinsic pR noise
-    s_a     = noise_sigmas.get("a",      0.0) * SQRT_DT  # nutrient a noise
+    s_AN = noise_sigmas.get("AN", 0.0)*SQRT_DT
+    s_AT = noise_sigmas.get("AT", 0.0)*SQRT_DT
+    s_kt0 = noise_sigmas.get("kt0", 0.0)*SQRT_DT
+    s_kn = noise_sigmas.get("kn_high" if nutrition else "kn_low", 0.0)*SQRT_DT
+    s_pRmin = noise_sigmas.get("pR_min", 0.0)*SQRT_DT
+    s_pRmax = noise_sigmas.get("pR_max", 0.0)*SQRT_DT
+    s_a = noise_sigmas.get("a", 0.0)*SQRT_DT  # nutrient a noise
 
     # Quenched fR offset: drawn once per cell, fixed for the whole trajectory.
     # σ is a plain std (no √dt) since this is not a diffusion process.
-    fR_offset = noise_sigmas.get("fR", 0.0) * np.random.randn(n_cells)
+    fR_offset = noise_sigmas.get("fR", 0.0)*np.random.randn(n_cells)
 
     a0, pR0 = _get_steady_state(params, nutrition)
-    a  = np.full(n_cells, a0)
+    a = np.full(n_cells, a0)
     pR = np.full(n_cells, pR0)
 
     for _ in range(n_steps):
         r = lambda: np.random.randn(n_cells)  # noqa: E731
 
-        AN_e    = np.clip(AN     + s_AN    * r(), 1e-12, None)
-        AT_e    = np.clip(AT     + s_AT    * r(), 1e-12, None)
-        kt_e    = np.clip(kt0    + s_kt0   * r(), 1e-12, None)
-        kn_e    = np.clip(kn0    + s_kn    * r(), 1e-12, None)
-        pRmin_e = np.clip(pR_min + s_pRmin * r(), 1e-6,  None)
-        pRmax_e = np.clip(pR_max + s_pRmax * r(), None,  1.0 - 1e-6)
+        AN_e = np.clip(AN + s_AN*r(), 1e-12, None)
+        AT_e = np.clip(AT + s_AT*r(), 1e-12, None)
+        kt_e = np.clip(kt0 + s_kt0*r(), 1e-12, None)
+        kn_e = np.clip(kn0 + s_kn*r(), 1e-12, None)
+        pRmin_e = np.clip(pR_min + s_pRmin*r(), 1e-6, None)
+        pRmax_e = np.clip(pR_max + s_pRmax*r(), None, 1.0 - 1e-6)
         pRmax_e = np.maximum(pRmax_e, pRmin_e + 1e-4)
 
-        pR_eff = pR + s_pR * r()
-
         # Vectorised Hill functions
-        f_a  = 1.0 / (1.0 + (a / AN_e) ** 2)
-        fp_a = -2 * a / AN_e**2 / (1.0 + (a / AN_e) ** 2) ** 2
-        g_a  = (a / AT_e) ** 2 / (1.0 + (a / AT_e) ** 2)
-        gp_a = 2 * a / AT_e**2 / (1.0 + (a / AT_e) ** 2) ** 2
+        f_a = 1.0/(1.0 + (a/AN_e)**2)
+        fp_a = -2*a/AN_e**2/(1.0 + (a/AN_e)**2)**2
+        g_a = (a/AT_e)**2/(1.0 + (a/AT_e)**2)
+        gp_a = 2*a/AT_e**2/(1.0 + (a/AT_e)**2)**2
 
-        den = -fp_a * g_a + f_a * gp_a
-        fR  = np.where(np.abs(den) > 1e-20,
-                       (-fp_a * g_a * pRmax_e + f_a * gp_a * pRmin_e) / den,
-                       0.3)
-        fR  = fR + fR_offset
+        den = -fp_a*g_a + f_a*gp_a
+        fR = np.where(np.abs(den) > 1e-20,
+                      (-fp_a*g_a*pRmax_e + f_a*gp_a*pRmin_e)/den,
+                      0.3)
+        fR = fR + fR_offset
 
-        kn = kn_e * f_a
-        kt = kt_e * g_a
-        Jt = kt * (pR_eff - pRmin_e)
+        kn = kn_e*f_a
+        kt = kt_e*g_a
+        Jt = kt*(pR - pRmin_e)
 
-        a  = np.clip(a  + (kn * (pRmax_e - pR_eff) - kt * (pR_eff - pRmin_e)) * DT + s_a * r(), 1e-12, None)
-        pR = np.clip(pR + Jt * (fR - pR_eff) * DT, pR_min, pR_max)
+        a = np.clip(a + (kn*(pRmax_e - pR) - kt*(pR - pRmin_e))*DT + s_a*r(), 1e-12, None)
+        pR = np.clip(pR + Jt*(fR - pR)*DT, pR_min, pR_max)
 
     # Final κ evaluated with mean parameters for interpretability
-    g_fin = (a / AT) ** 2 / (1.0 + (a / AT) ** 2)
-    kappa = np.clip(kt0 * g_fin * (pR - pR_min), 0.0, None)
+    g_fin = (a/AT)**2/(1.0 + (a/AT)**2)
+    kappa = np.clip(kt0*g_fin*(pR - pR_min), 0.0, None)
     return pR, kappa
 
 
@@ -167,7 +162,7 @@ def _linear_trend(x: np.ndarray, y: np.ndarray):
     x, y = x[mask], y[mask]
     if len(x) < 2 or np.std(x) < 1e-12:
         return np.array([]), np.array([]), None
-    c  = np.polyfit(x, y, 1)
+    c = np.polyfit(x, y, 1)
     xr = np.linspace(x.min(), x.max(), 100)
     return xr, np.polyval(c, xr), float(c[0])
 
@@ -186,7 +181,7 @@ def _val_slider(pid: str, default, smin, smax, is_log: bool) -> dcc.Slider:
     return dcc.Slider(
         id=f"{pid}-slider",
         min=smin, max=smax,
-        step=(smax - smin) / 200,
+        step=(smax - smin)/200,
         value=default,
         marks=None, updatemode="mouseup",
         tooltip={"placement": "bottom", "always_visible": False},
@@ -197,7 +192,7 @@ def _noise_slider(pid: str, default_val: float = 0.0) -> dcc.Slider:
     nm = _NOISE_MAX[pid]
     return dcc.Slider(
         id=f"{pid}-noise",
-        min=0, max=nm, step=nm / 100, value=default_val,
+        min=0, max=nm, step=nm/100, value=default_val,
         marks=None, updatemode="mouseup",
         tooltip={"placement": "bottom", "always_visible": False},
     )
@@ -244,7 +239,7 @@ _controls = html.Div([
                marks={50: "50", 200: "200", 500: "500"}, updatemode="mouseup"),
 
     html.Div("Steps  (× dt = 0.002)", style={"font-size": "12px", "font-weight": "600",
-                                               "margin-top": "6px"}),
+                                             "margin-top": "6px"}),
     dcc.Slider(id="n-steps", min=200, max=5000, step=100, value=1000,
                marks={200: "200", 1000: "1 k", 5000: "5 k"}, updatemode="mouseup"),
 
@@ -264,12 +259,8 @@ _controls = html.Div([
     _noise_slider("a"),
 
     html.Div("f_R noise  σ  (per-cell, quenched)", style={"font-size": "12px", "font-weight": "600",
-                                                           "margin-top": "8px"}),
+                                                          "margin-top": "8px"}),
     _noise_slider("fR"),
-
-    html.Div("Intrinsic pᴿ noise  σ", style={"font-size": "12px", "font-weight": "600",
-                                               "margin-top": "8px"}),
-    _noise_slider("pR", default_val=_DEFAULT_SIGMA_PR),
 
     html.Hr(style={"margin": "12px 0"}),
     html.Pre(id="params-display",
@@ -294,17 +285,15 @@ app.layout = html.Div([
     _controls,
 ], style={"display": "flex", "height": "100vh", "font-family": "Arial, sans-serif"})
 
-
 # ── Callbacks ──────────────────────────────────────────────────────────────────
 
 # Inputs that trigger the simulation (sliders only; checkbox excluded)
 _sim_inputs = (
-    [Input("n-cells", "value"), Input("n-steps", "value")]
-    + [Input(f"{pid}-slider", "value") for pid, *_ in PARAM_CFG]
-    + [Input(f"{pid}-noise",  "value") for pid, *_ in PARAM_CFG]
-    + [Input("a-noise",  "value")]
-    + [Input("fR-noise", "value")]
-    + [Input("pR-noise", "value")]
+        [Input("n-cells", "value"), Input("n-steps", "value")]
+        + [Input(f"{pid}-slider", "value") for pid, *_ in PARAM_CFG]
+        + [Input(f"{pid}-noise", "value") for pid, *_ in PARAM_CFG]
+        + [Input("a-noise", "value")]
+        + [Input("fR-noise", "value")]
 )
 
 
@@ -315,32 +304,31 @@ _sim_inputs = (
 )
 def run_simulation(*args):
     """Run SDE and cache raw results. Does NOT fire on checkbox change."""
-    n_cells  = int(args[0] or 200)
-    n_steps  = int(args[1] or 1000)
-    n_p      = len(PARAM_CFG)
-    sliders  = args[2 : 2 + n_p]
-    noises   = args[2 + n_p : 2 + 2 * n_p]
-    sigma_a  = float(args[2 + 2 * n_p]     or 0.0)
-    sigma_fR = float(args[2 + 2 * n_p + 1] or 0.0)
-    sigma_pR = float(args[2 + 2 * n_p + 2] or 0.0)
+    n_cells = int(args[0] or 200)
+    n_steps = int(args[1] or 1000)
+    n_p = len(PARAM_CFG)
+    sliders = args[2: 2 + n_p]
+    noises = args[2 + n_p: 2 + 2*n_p]
+    sigma_a = float(args[2 + 2*n_p] or 0.0)
+    sigma_fR = float(args[2 + 2*n_p + 1] or 0.0)
 
     params = {}
-    noise_sigmas = {"a": sigma_a, "fR": sigma_fR, "pR": sigma_pR}
+    noise_sigmas = {"a": sigma_a, "fR": sigma_fR}
     for i, (pid, _, default, _, _, is_log) in enumerate(PARAM_CFG):
         raw = sliders[i]
         if raw is None:
             raw = np.log10(default) if is_log else default
-        params[pid] = 10 ** float(raw) if is_log else float(raw)
+        params[pid] = 10**float(raw) if is_log else float(raw)
         noise_sigmas[pid] = float(noises[i] or 0.0)
 
     pR_lo, k_lo = simulate_population(params, noise_sigmas, False, n_cells, n_steps)
-    pR_hi, k_hi = simulate_population(params, noise_sigmas, True,  n_cells, n_steps)
+    pR_hi, k_hi = simulate_population(params, noise_sigmas, True, n_cells, n_steps)
 
     data = {
         "pR_lo": pR_lo.tolist(),
-        "k_lo":  k_lo.tolist(),
+        "k_lo": k_lo.tolist(),
         "pR_hi": pR_hi.tolist(),
-        "k_hi":  k_hi.tolist(),
+        "k_hi": k_hi.tolist(),
     }
 
     lines = []
@@ -351,7 +339,6 @@ def run_simulation(*args):
         lines.append(f"{lbl:<16s}= {fmt}   σ={s:.3f}")
     lines.append(f"{'a noise σ':<16s}= {sigma_a:.2e}")
     lines.append(f"{'fR noise σ':<16s}= {sigma_fR:.3f}")
-    lines.append(f"{'pR noise σ':<16s}= {sigma_pR:.3f}")
 
     return data, "\n".join(lines)
 
@@ -367,16 +354,16 @@ def draw_figure(data, normalize):
         return go.Figure()
 
     pR_lo = np.array(data["pR_lo"])
-    k_lo  = np.array(data["k_lo"])
+    k_lo = np.array(data["k_lo"])
     pR_hi = np.array(data["pR_hi"])
-    k_hi  = np.array(data["k_hi"])
+    k_hi = np.array(data["k_hi"])
 
     do_norm = "norm" in (normalize or [])
 
     if do_norm:
         pR_mean = np.mean(np.concatenate([pR_lo, pR_hi]))
-        y_lo = pR_lo / pR_mean
-        y_hi = pR_hi / pR_mean
+        y_lo = pR_lo/pR_mean
+        y_hi = pR_hi/pR_mean
         y_label = "pᴿ / ⟨pᴿ⟩  (normalised)"
     else:
         y_lo = pR_lo
@@ -384,8 +371,8 @@ def draw_figure(data, normalize):
         y_label = "Ribosome fraction  pᴿ"
 
     # Trendlines: x = κ, y = pᴿ (or normalised pᴿ)
-    k_all  = np.concatenate([k_lo,  k_hi])
-    y_all  = np.concatenate([y_lo, y_hi])
+    k_all = np.concatenate([k_lo, k_hi])
+    y_all = np.concatenate([y_lo, y_hi])
     xL, yL, sL = _linear_trend(k_lo, y_lo)
     xH, yH, sH = _linear_trend(k_hi, y_hi)
     xA, yA, sA = _linear_trend(k_all, y_all)

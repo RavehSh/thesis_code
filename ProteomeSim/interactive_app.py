@@ -45,6 +45,7 @@ _NOISE_MAX = {
     "alpha": 2.0, "beta": 0.5,
     "fR": 0.1,
     "pR": 8.0,
+    "a":  5e-4,
 }
 
 # Intrinsic pR noise default σ: calibrated so per-step noise ≈ 0.15,
@@ -109,6 +110,7 @@ def simulate_population(
     s_pRmin = noise_sigmas.get("pR_min", 0.0) * SQRT_DT
     s_pRmax = noise_sigmas.get("pR_max", 0.0) * SQRT_DT
     s_pR    = noise_sigmas.get("pR",     0.0) * SQRT_DT  # intrinsic pR noise
+    s_a     = noise_sigmas.get("a",      0.0) * SQRT_DT  # nutrient a noise
 
     # Quenched fR offset: drawn once per cell, fixed for the whole trajectory.
     # σ is a plain std (no √dt) since this is not a diffusion process.
@@ -147,7 +149,7 @@ def simulate_population(
         kt = kt_e * g_a
         Jt = kt * (pR_eff - pRmin_e)
 
-        a  = np.clip(a  + (kn * (pRmax_e - pR_eff) - kt * (pR_eff - pRmin_e)) * DT, 1e-12, None)
+        a  = np.clip(a  + (kn * (pRmax_e - pR_eff) - kt * (pR_eff - pRmin_e)) * DT + s_a * r(), 1e-12, None)
         pR = np.clip(pR + Jt * (fR - pR_eff) * DT, pR_min, pR_max)
 
     # Final κ evaluated with mean parameters for interpretability
@@ -258,7 +260,11 @@ _controls = html.Div([
       for pid, lbl, dflt, smin, smax, log in PARAM_CFG],
 
     html.Hr(style={"margin": "6px 0"}),
-    html.Div("f_R noise  σ  (per-cell, quenched)", style={"font-size": "12px", "font-weight": "600"}),
+    html.Div("Nutrient  a  noise  σ", style={"font-size": "12px", "font-weight": "600"}),
+    _noise_slider("a"),
+
+    html.Div("f_R noise  σ  (per-cell, quenched)", style={"font-size": "12px", "font-weight": "600",
+                                                           "margin-top": "8px"}),
     _noise_slider("fR"),
 
     html.Div("Intrinsic pᴿ noise  σ", style={"font-size": "12px", "font-weight": "600",
@@ -296,6 +302,7 @@ _sim_inputs = (
     [Input("n-cells", "value"), Input("n-steps", "value")]
     + [Input(f"{pid}-slider", "value") for pid, *_ in PARAM_CFG]
     + [Input(f"{pid}-noise",  "value") for pid, *_ in PARAM_CFG]
+    + [Input("a-noise",  "value")]
     + [Input("fR-noise", "value")]
     + [Input("pR-noise", "value")]
 )
@@ -313,11 +320,12 @@ def run_simulation(*args):
     n_p      = len(PARAM_CFG)
     sliders  = args[2 : 2 + n_p]
     noises   = args[2 + n_p : 2 + 2 * n_p]
-    sigma_fR = float(args[2 + 2 * n_p]     or 0.0)
-    sigma_pR = float(args[2 + 2 * n_p + 1] or 0.0)
+    sigma_a  = float(args[2 + 2 * n_p]     or 0.0)
+    sigma_fR = float(args[2 + 2 * n_p + 1] or 0.0)
+    sigma_pR = float(args[2 + 2 * n_p + 2] or 0.0)
 
     params = {}
-    noise_sigmas = {"fR": sigma_fR, "pR": sigma_pR}
+    noise_sigmas = {"a": sigma_a, "fR": sigma_fR, "pR": sigma_pR}
     for i, (pid, _, default, _, _, is_log) in enumerate(PARAM_CFG):
         raw = sliders[i]
         if raw is None:
@@ -341,6 +349,7 @@ def run_simulation(*args):
         s = noise_sigmas.get(pid, 0.0)
         fmt = f"{v:.2e}" if (is_log or v < 0.01 or v > 999) else f"{v:.3f}"
         lines.append(f"{lbl:<16s}= {fmt}   σ={s:.3f}")
+    lines.append(f"{'a noise σ':<16s}= {sigma_a:.2e}")
     lines.append(f"{'fR noise σ':<16s}= {sigma_fR:.3f}")
     lines.append(f"{'pR noise σ':<16s}= {sigma_pR:.3f}")
 

@@ -6,39 +6,67 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Computational systems biology research project (Weizmann Institute thesis) modeling stochastic protein and gene expression dynamics in single cells. All simulations use direct numerical integration (Euler-Maruyama for SDEs) with NumPy/SciPy — no simulation framework.
 
-## Running Scripts
+## Primary File: `interactive_app.py`
 
-Each module is a standalone script. Run from the repo root:
+Interactive Dash web app visualising Simpson's paradox in the pᴿ–κ plane. Run with:
 
 ```powershell
-python prot_single_cell_sim.py
-python basic_class2_fluctuations.py
-python simple_integrated_fluctuations_model.py
-python golay_filter_testing.py
+python interactive_app.py
+# Open http://127.0.0.1:8050
+# Requires: pip install dash
 ```
 
-No build step, no test suite, no package install beyond: `numpy`, `scipy`, `matplotlib`, `pandas`.
+### Architecture
 
-## Architecture
+Two-callback design using `dcc.Store` to separate simulation from rendering:
+- `run_simulation()` — fires on any slider change; runs SDE, stores raw results as JSON
+- `draw_figure()` — fires on store update OR normalize checkbox; never re-runs SDE
 
-Four independent simulation modules — minimal code sharing between them:
+### Simulation: `simulate_population(params, noise_sigmas, nutrition, n_cells, n_steps)`
 
-**`prot_single_cell_sim.py`** — Single-cell proteome dynamics / Simpson's paradox  
-Models how protein concentrations (`pR`, `pX`) and cell volume (`V`) evolve under high/low nutrition. Key flow: `get_initial_values()` solves for steady state → `simulate()` runs deterministic ODEs → `simulate_with_noise()` adds Gaussian perturbations → `simulate_and_plot_simpsons_paradox()` visualizes population-vs-individual divergence.
+Vectorised Euler-Maruyama over `n_cells` independent cells. State variables:
+- `a` — nutrient/amino acid concentration (steady state ≈ `AN` ≈ 1e-3)
+- `pR` — ribosome fraction (range: `pR_min` to `pR_max`)
 
-**`basic_class2_fluctuations.py`** — Class 1/Class 2 gene expression model  
-Based on Sassi et al. (stochastic transcriptional pulses without feedback). Uses a `Strain` dataclass encoding experimental parameters for yeast strains P1, P4, P7. Simulates Stratonovich SDEs with `simulate_stratonovich()`, then uses cross-correlation (`find_lag_and_align()`) and threshold analysis (`calculate_threshold_correlation()`) to compare +Ydiv/-Ydiv conditions.
+Update equations per step:
+```
+a(t+dt)  = a(t)  + [kn·f(a)·(pR_max - pR) - kt·g(a)·(pR - pR_min)]·dt + σ_a·√dt·η
+pR(t+dt) = pR(t) + Jt·(fR - pR)·dt + σ_pR·√dt·η
+```
 
-**`simple_integrated_fluctuations_model.py`** — Simplified 2-variable Class 1/2 model  
-Stripped-down version: Class 1 (`c1`) drives Class 2 (`c2`) via a regulatory Hill function `f2()`. Adds multiplicative Stratonovich noise. Parameters (`mu1`, `mu2`, `D1`, `D2`) are derived from experimental data.
+Hill functions: `f(a) = 1/(1+(a/AN)²)` (decreasing), `g(a) = (a/AT)²/(1+(a/AT)²)` (increasing).  
+`fR` — target ribosome fraction, computed analytically each step from Hill derivatives; receives a **quenched per-cell offset** (drawn once before the loop, no √dt scaling).
 
-**`golay_filter_testing.py`** — Signal processing utilities  
-Compares moving average vs. Savitzky-Golay smoothing for biological time-series (peak detection, derivative accuracy). `numerical_derivative()` uses central differences.
+### Noise conventions
 
-## Key Modeling Conventions
+All `σ` values in `noise_sigmas` are **diffusion coefficients**; per-step noise = `σ·√dt·η` (Itô-correct, dt-independent).  
+Exception: `fR` noise is **quenched** (fixed per cell, plain `σ·randn`, no √dt) — static disorder, not a diffusion process.
 
-- **Stochastic integration**: Euler-Maruyama with small `dt`. Multiplicative noise uses Stratonovich convention (correction term added).
-- **Steady-state solving**: `scipy.optimize.fsolve` on the ODE right-hand side.
-- **Regulatory functions**: Hill-type functions (e.g., `f(x) = x^n / (D^n + x^n)`) for promoter response.
-- **Noise**: `sigma * np.sqrt(dt) * np.random.randn()` for additive; Stratonovich correction `+ 0.5 * sigma^2 * df/dx * dt` for multiplicative.
-- Plotting is embedded in each script; figures are shown with `plt.show()` rather than saved.
+### Parameters (`PARAM_CFG`)
+
+| id | default | log-scale |
+|----|---------|-----------|
+| AN | 1e-3 | yes |
+| AT | 1e-4 | yes |
+| kt0 | 2.6 | no |
+| kn_low | 4.8 | no |
+| kn_high | 10.0 | no |
+| pR_min | 0.049 | no |
+| pR_max | 0.55 | no |
+| alpha | 4.5 | no |
+| beta | 1.1 | no |
+
+Noise-only sliders (no value slider): `a`, `fR`, `pR`.  
+`_NOISE_MAX` sets the slider ceiling for each noise term.
+
+### Output
+
+Scatter plot κ (x) vs pᴿ (y), red = low nutrition, blue = high nutrition.  
+Three linear trendlines with slope labels. Optional normalisation (pᴿ/⟨pᴿ⟩) via checkbox — does not retrigger simulation.
+
+---
+
+## Other modules (reference only)
+
+**`prot_single_cell_sim.py`** — original deterministic/noisy ODE model; source of default parameter values used in `interactive_app.py`.  
+**`basic_class2_fluctuations.py`**, **`simple_integrated_fluctuations_model.py`**, **`golay_filter_testing.py`** — independent modules, not actively developed.

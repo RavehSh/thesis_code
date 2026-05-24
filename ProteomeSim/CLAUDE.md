@@ -31,7 +31,7 @@ Vectorised Euler-Maruyama over `n_cells` independent cells. State variables:
 Update equations per step:
 ```
 a(t+dt)  = a(t)  + [kn·f(a)·(pR_max - pR) - kt·g(a)·(pR - pR_min)]·dt + σ_a·√dt·η
-pR(t+dt) = pR(t) + Jt·(fR - pR)·dt + σ_pR·√dt·η
+pR(t+dt) = pR(t) + Jt·(fR - pR)·dt + σ_pR·pR·√dt·η   ← multiplicative noise
 ```
 
 Hill functions: `f(a) = 1/(1+(a/AN)²)` (decreasing), `g(a) = (a/AT)²/(1+(a/AT)²)` (increasing).  

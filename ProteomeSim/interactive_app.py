@@ -44,7 +44,7 @@ _NOISE_MAX = {
     "pR_min": 0.02, "pR_max": 0.1,
     "alpha": 2.0, "beta": 0.5,
     "fR": 0.1,
-    "a": 5e-4,
+    "a": 5e-3,
     "pR": 0.15,
 }
 
@@ -94,11 +94,11 @@ def simulate_population(
 
     Returns (pR, kappa) arrays of shape (n_cells,).
     """
-    AN = params["AN"];
-    AT = params["AT"];
+    AN = params["AN"]
+    AT = params["AT"]
     kt0 = params["kt0"]
     kn0 = params["kn_high"] if nutrition else params["kn_low"]
-    pR_min = params["pR_min"];
+    pR_min = params["pR_min"]
     pR_max = params["pR_max"]
 
     # Per-step standard deviations
@@ -147,7 +147,7 @@ def simulate_population(
         Jt = kt*(pR - pRmin_e)
 
         a = np.clip(a + (kn*(pRmax_e - pR) - kt*(pR - pRmin_e))*DT + s_a*r(), 1e-12, None)
-        pR = np.clip(pR + Jt*(fR - pR)*DT + s_pR*r(), pR_min, pR_max)
+        pR = np.clip(pR + Jt*(fR - pR)*DT + s_pR*pR*r(), pR_min, pR_max)
 
     # Final κ evaluated with mean parameters for interpretability
     g_fin = (a/AT)**2/(1.0 + (a/AT)**2)
@@ -264,7 +264,7 @@ _controls = html.Div([
                                                           "margin-top": "8px"}),
     _noise_slider("fR"),
 
-    html.Div("Intrinsic pᴿ noise  σ", style={"font-size": "12px", "font-weight": "600",
+    html.Div("Intrinsic pᴿ noise  σ  (multiplicative)", style={"font-size": "12px", "font-weight": "600",
                                               "margin-top": "8px"}),
     _noise_slider("pR"),
 

@@ -85,6 +85,7 @@ def simulate_population(
         nutrition: bool,
         n_cells: int,
         n_steps: int,
+        burn_in_frac: float = 0.2,
 ) -> tuple:
     """
     Vectorised Euler-Maruyama SDE for n_cells independent cells.
@@ -92,7 +93,8 @@ def simulate_population(
     All noise sources are diffusion coefficients σ; per-step noise = σ·√dt·η,
     so the amplitude is dt-independent (correct Itô scaling).
 
-    Returns (pR, kappa) arrays of shape (n_cells,).
+    Returns time-averaged (pR, kappa) arrays of shape (n_cells,),
+    averaging only over steps after the burn-in period.
     """
     AN = params["AN"]
     AT = params["AT"]
@@ -119,7 +121,12 @@ def simulate_population(
     a = np.full(n_cells, a0)
     pR = np.full(n_cells, pR0)
 
-    for _ in range(n_steps):
+    burn_steps = int(n_steps * burn_in_frac)
+    pR_sum    = np.zeros(n_cells)
+    kappa_sum = np.zeros(n_cells)
+    n_avg = 0
+
+    for step in range(n_steps):
         r = lambda: np.random.randn(n_cells)  # noqa: E731
 
         AN_e = np.clip(AN + s_AN*r(), 1e-12, None)
@@ -149,10 +156,15 @@ def simulate_population(
         a = np.clip(a + (kn*(pRmax_e - pR) - kt*(pR - pRmin_e))*DT + s_a*r(), 1e-12, None)
         pR = np.clip(pR + Jt*(fR - pR)*DT + s_pR*pR*r(), pR_min, pR_max)
 
-    # Final κ evaluated with mean parameters for interpretability
-    g_fin = (a/AT)**2/(1.0 + (a/AT)**2)
-    kappa = np.clip(kt0*g_fin*(pR - pR_min), 0.0, None)
-    return pR, kappa
+        if step >= burn_steps:
+            pR_sum    += pR
+            kappa_sum += np.clip(kt*(pR - pRmin_e), 0.0, None)
+            n_avg     += 1
+
+    n_avg = max(n_avg, 1)
+    g_fin      = (a/AT)**2/(1.0 + (a/AT)**2)
+    kappa_last = np.clip(kt0*g_fin*(pR - pR_min), 0.0, None)
+    return pR_sum / n_avg, kappa_sum / n_avg, pR.copy(), kappa_last
 
 
 def _linear_trend(x: np.ndarray, y: np.ndarray):
@@ -226,6 +238,13 @@ _controls = html.Div([
     html.H4("Controls", style={"margin": "0 0 10px 0", "font-size": "15px"}),
 
     # ── Visualisation options ────────────────────────────────────────────────
+    dcc.RadioItems(
+        id="view-mode",
+        options=[{"label": "  Time average", "value": "avg"},
+                 {"label": "  Last step",    "value": "last"}],
+        value="avg",
+        style={"font-size": "13px", "margin-bottom": "6px"},
+    ),
     dcc.Checklist(
         id="normalize-check",
         options=[{"label": "  Normalize ribosome fraction  (pᴿ / ⟨pᴿ⟩)", "value": "norm"}],
@@ -242,8 +261,13 @@ _controls = html.Div([
 
     html.Div("Steps  (× dt = 0.002)", style={"font-size": "12px", "font-weight": "600",
                                              "margin-top": "6px"}),
-    dcc.Slider(id="n-steps", min=200, max=5000, step=100, value=1000,
-               marks={200: "200", 1000: "1 k", 5000: "5 k"}, updatemode="mouseup"),
+    dcc.Slider(id="n-steps", min=200, max=10000, step=100, value=2000,
+               marks={200: "200", 2000: "2 k", 5000: "5 k", 10000: "10 k"}, updatemode="mouseup"),
+
+    html.Div("Burn-in fraction", style={"font-size": "12px", "font-weight": "600",
+                                        "margin-top": "6px"}),
+    dcc.Slider(id="burn-in", min=0.0, max=0.5, step=0.05, value=0.2,
+               marks={0: "0", 0.2: "0.2", 0.5: "0.5"}, updatemode="mouseup"),
 
     html.Hr(style={"margin": "12px 0"}),
 
@@ -295,7 +319,7 @@ app.layout = html.Div([
 
 # Inputs that trigger the simulation (sliders only; checkbox excluded)
 _sim_inputs = (
-        [Input("n-cells", "value"), Input("n-steps", "value")]
+        [Input("n-cells", "value"), Input("n-steps", "value"), Input("burn-in", "value")]
         + [Input(f"{pid}-slider", "value") for pid, *_ in PARAM_CFG]
         + [Input(f"{pid}-noise", "value") for pid, *_ in PARAM_CFG]
         + [Input("a-noise",  "value")]
@@ -311,14 +335,15 @@ _sim_inputs = (
 )
 def run_simulation(*args):
     """Run SDE and cache raw results. Does NOT fire on checkbox change."""
-    n_cells = int(args[0] or 200)
-    n_steps = int(args[1] or 1000)
+    n_cells      = int(args[0] or 200)
+    n_steps      = int(args[1] or 2000)
+    burn_in_frac = float(args[2] or 0.2)
     n_p = len(PARAM_CFG)
-    sliders = args[2: 2 + n_p]
-    noises = args[2 + n_p: 2 + 2*n_p]
-    sigma_a  = float(args[2 + 2*n_p]     or 0.0)
-    sigma_fR = float(args[2 + 2*n_p + 1] or 0.0)
-    sigma_pR = float(args[2 + 2*n_p + 2] or 0.0)
+    sliders = args[3: 3 + n_p]
+    noises = args[3 + n_p: 3 + 2*n_p]
+    sigma_a  = float(args[3 + 2*n_p]     or 0.0)
+    sigma_fR = float(args[3 + 2*n_p + 1] or 0.0)
+    sigma_pR = float(args[3 + 2*n_p + 2] or 0.0)
 
     params = {}
     noise_sigmas = {"a": sigma_a, "fR": sigma_fR, "pR": sigma_pR}
@@ -329,14 +354,14 @@ def run_simulation(*args):
         params[pid] = 10**float(raw) if is_log else float(raw)
         noise_sigmas[pid] = float(noises[i] or 0.0)
 
-    pR_lo, k_lo = simulate_population(params, noise_sigmas, False, n_cells, n_steps)
-    pR_hi, k_hi = simulate_population(params, noise_sigmas, True, n_cells, n_steps)
+    pR_lo_avg, k_lo_avg, pR_lo_last, k_lo_last = simulate_population(params, noise_sigmas, False, n_cells, n_steps, burn_in_frac)
+    pR_hi_avg, k_hi_avg, pR_hi_last, k_hi_last = simulate_population(params, noise_sigmas, True,  n_cells, n_steps, burn_in_frac)
 
     data = {
-        "pR_lo": pR_lo.tolist(),
-        "k_lo": k_lo.tolist(),
-        "pR_hi": pR_hi.tolist(),
-        "k_hi": k_hi.tolist(),
+        "pR_lo_avg":  pR_lo_avg.tolist(),  "k_lo_avg":  k_lo_avg.tolist(),
+        "pR_hi_avg":  pR_hi_avg.tolist(),  "k_hi_avg":  k_hi_avg.tolist(),
+        "pR_lo_last": pR_lo_last.tolist(), "k_lo_last": k_lo_last.tolist(),
+        "pR_hi_last": pR_hi_last.tolist(), "k_hi_last": k_hi_last.tolist(),
     }
 
     lines = []
@@ -356,16 +381,18 @@ def run_simulation(*args):
     Output("main-plot", "figure"),
     Input("sim-data", "data"),
     Input("normalize-check", "value"),
+    Input("view-mode", "value"),
 )
-def draw_figure(data, normalize):
-    """Redraw figure from cached sim data. Fires on checkbox change without rerunning sim."""
+def draw_figure(data, normalize, view_mode):
+    """Redraw figure from cached sim data. Fires on toggle/checkbox change without rerunning sim."""
     if data is None:
         return go.Figure()
 
-    pR_lo = np.array(data["pR_lo"])
-    k_lo = np.array(data["k_lo"])
-    pR_hi = np.array(data["pR_hi"])
-    k_hi = np.array(data["k_hi"])
+    suffix = "last" if view_mode == "last" else "avg"
+    pR_lo = np.array(data[f"pR_lo_{suffix}"])
+    k_lo  = np.array(data[f"k_lo_{suffix}"])
+    pR_hi = np.array(data[f"pR_hi_{suffix}"])
+    k_hi  = np.array(data[f"k_hi_{suffix}"])
 
     do_norm = "norm" in (normalize or [])
 

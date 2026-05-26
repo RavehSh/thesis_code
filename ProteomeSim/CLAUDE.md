@@ -20,11 +20,16 @@ python interactive_app.py
 
 Two-callback design using `dcc.Store` to separate simulation from rendering:
 - `run_simulation()` — fires on any slider change; runs SDE, stores raw results as JSON
-- `draw_figure()` — fires on store update OR normalize checkbox; never re-runs SDE
+- `draw_figure()` — fires on store update, view-mode toggle, or normalize checkbox; never re-runs SDE
 
-### Simulation: `simulate_population(params, noise_sigmas, nutrition, n_cells, n_steps)`
+### Simulation: `simulate_population(params, noise_sigmas, nutrition, n_cells, n_steps, burn_in_frac)`
 
-Vectorised Euler-Maruyama over `n_cells` independent cells. State variables:
+Vectorised Euler-Maruyama over `n_cells` independent cells. Returns **four arrays**: `(pR_avg, kappa_avg, pR_last, kappa_last)`.  
+- `*_avg` — time-mean over post-burn-in steps (running sum, O(n_cells) memory)  
+- `*_last` — final-step values; `kappa_last` uses mean parameters (kt0, AT, pR_min) for interpretability  
+- First `burn_in_frac` of steps are discarded as transient before averaging begins
+
+State variables:
 - `a` — nutrient/amino acid concentration (steady state ≈ `AN` ≈ 1e-3)
 - `pR` — ribosome fraction (range: `pR_min` to `pR_max`)
 
@@ -59,10 +64,19 @@ Exception: `fR` noise is **quenched** (fixed per cell, plain `σ·randn`, no √
 Noise-only sliders (no value slider): `a`, `fR`, `pR`.  
 `_NOISE_MAX` sets the slider ceiling for each noise term.
 
+### Store keys
+
+`dcc.Store` holds 8 arrays per simulation run:  
+`pR_lo_avg`, `k_lo_avg`, `pR_lo_last`, `k_lo_last` (low nutrition) and the `_hi_` equivalents.
+
 ### Output
 
 Scatter plot κ (x) vs pᴿ (y), red = low nutrition, blue = high nutrition.  
-Three linear trendlines with slope labels. Optional normalisation (pᴿ/⟨pᴿ⟩) via checkbox — does not retrigger simulation.
+Three linear trendlines with slope labels.  
+Visualisation controls (no re-simulation on change):
+- **View mode** radio: "Time average" (default) or "Last step"
+- **Normalize** checkbox: pᴿ / ⟨pᴿ⟩ — slopes rescale automatically
+- **Burn-in fraction** slider (0–0.5, default 0.2): only affects what gets averaged, not what gets stored for "Last step"
 
 ---
 

@@ -19,7 +19,7 @@ SOURCE_DICT = {
     LB: ["Lb", "Lbirth", "Vb"],
     LC: ["Lc", "LcAuto", "Vc"],
     LD: ["Ld", "Ldiv", "Vd"],
-    LN: ["Ln","Vn"],
+    LN: ["Ln", "Vn"],
     GR: ["mu"]
 }
 BASIC_LI_LIST = ["Li", "Vi", "Lri"]
@@ -31,7 +31,14 @@ SOURCE_DICT.update(LI_SOURCE_DICT)
 COLUMN_DICT = {item: name for name, lst in SOURCE_DICT.items() for item in lst}
 
 
-def from_file(path: str, sheet_name=None, sep="\t") -> pd.DataFrame:
+def rename_df_cols(df: pd.DataFrame) -> pd.DataFrame:
+    columns = [col for col in COLUMN_DICT.keys() if col in df.columns]
+    df = df[columns]
+    df = df.rename(columns=COLUMN_DICT)
+    return df
+
+
+def from_file(path: str, sheet_name=None, sep="\t", set_index=True) -> pd.DataFrame:
     if path.endswith(".csv") or path.endswith(".txt"):
         df = pd.read_csv(path, sep=sep)
     elif path.endswith(".xlsx"):
@@ -39,17 +46,11 @@ def from_file(path: str, sheet_name=None, sep="\t") -> pd.DataFrame:
     else:
         raise ValueError(f"Unsupported file format: {path}")
 
-    columns = [col for col in COLUMN_DICT.keys() if col in df.columns]
-    df = df[columns]
-    df = df.rename(columns=COLUMN_DICT)
-    df = df.set_index(INDEX)
-    return df
+    df = rename_df_cols(df)
 
-def rename_df_cols(df: pd.DataFrame) -> pd.DataFrame:
-    columns = [col for col in COLUMN_DICT.keys() if col in df.columns]
-    df = df[columns]
-    df = df.rename(columns=COLUMN_DICT)
-    df = df.set_index(INDEX)
+    if set_index:
+        df = df.set_index(INDEX)
+
     return df
 
 

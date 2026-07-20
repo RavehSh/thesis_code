@@ -3,7 +3,11 @@ from typing import Optional, Tuple
 import numpy as np
 import pandas as pd
 
-from mytools.bayesian_mcmc import parameter_names, run_bayesian_mcmc
+import matplotlib.pyplot as plt
+
+from mytools.bayesian_mcmc import parameter_names, plot_posterior_box, run_bayesian_mcmc
+
+_HYPERPARAM_NAMES = ["sigma_xi", "alpha", "mu_epsilon", "sigma_epsilon", "sigma_meas"]
 
 
 def simulate_lineages(
@@ -129,5 +133,9 @@ if __name__ == "__main__":
     comparison["true"] = sim_true_params
     comparison["in_95pct_ci"] = comparison["true"].between(comparison["2.5%"], comparison["97.5%"])
 
-    print(comparison)
+    # Hyperparameters only by default -- the per-lineage mu_i rows are rarely of interest.
+    print(comparison.loc[_HYPERPARAM_NAMES])
     print(f"\nacceptance rate: {result.diagnostics['acceptance_rate']:.3f}")
+
+    plot_posterior_box(result, parameter="alpha", true_value=true_alpha)
+    plt.show()

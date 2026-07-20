@@ -25,6 +25,7 @@ following Appendix D.4-D.5.
 from dataclasses import dataclass
 from typing import Mapping, Optional, Sequence, Union
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
@@ -412,3 +413,123 @@ def run_bayesian_mcmc(
     }
 
     return MCMCResult(samples=samples_df, log_posterior=log_post_series, summary=summary, diagnostics=diagnostics)
+
+
+def plot_posterior_box(
+    result: MCMCResult,
+    parameter: str = "alpha",
+    position: float = 0,
+    width: float = 0.6,
+    ax=None,
+    true_value: Optional[float] = None,
+    color: Optional[str] = None,
+    label: Optional[str] = None,
+):
+    """
+    Box plot of one parameter's posterior samples from a single MCMC run.
+
+    :param result: an MCMCResult, as returned by run_bayesian_mcmc
+    :param parameter: which column of result.samples to plot (see parameter_names)
+    :param position: x position to draw the box at
+    :param width: box width
+    :param ax: existing Axes to draw on (a new figure is created if None)
+    :param true_value: optional reference value (e.g. the value used to simulate
+        synthetic data). Drawn as a short dashed marker spanning just this box's
+        width, not a full-width horizontal line -- so it composes cleanly both
+        standalone and when this function is called repeatedly on a shared `ax`
+        (as plot_posterior_groups does).
+    :param color: optional box (and true-value marker) color
+    :param label: optional legend label for this box
+    :return: the Axes drawn on
+    """
+    if ax is None:
+        _, ax = plt.subplots()
+
+    samples = result.samples[parameter].to_numpy()
+    bp = ax.boxplot(samples, positions=[position], widths=width, patch_artist=True, manage_ticks=False)
+    if color is not None:
+        for patch in bp["boxes"]:
+            patch.set_facecolor(color)
+    if label is not None:
+        bp["boxes"][0].set_label(label)
+    if true_value is not None:
+        ax.hlines(
+            true_value, position - width / 2, position + width / 2,
+            colors=color if color is not None else "black", linestyles="--",
+        )
+    return ax
+
+
+def plot_posterior_groups(
+    results_by_group: Mapping[str, Mapping[str, MCMCResult]],
+    parameter: str = "alpha",
+    true_values: Optional[Mapping[str, Mapping[str, float]]] = None,
+    x_values: Optional[Mapping[str, float]] = None,
+    box_width: float = 0.6,
+    box_spacing: Optional[float] = None,
+    ax=None,
+):
+    """
+    Grouped box plot built out of plot_posterior_box: one group of boxes per
+    dataset, one box per category within each group (e.g. birth/constriction/
+    division alpha), colored consistently per category across groups with one
+    legend entry per category.
+
+    :param results_by_group: nested dict {group_label: {category_label: MCMCResult}}
+    :param parameter: which parameter to plot from every result (see parameter_names)
+    :param true_values: optional, same nested shape as results_by_group -- a
+        missing group, a missing category, or the whole argument may be None;
+        boxes with no known true value simply get no reference marker
+    :param x_values: optional {group_label: x position} (e.g. a growth rate) --
+        defaults to evenly spaced integer positions in insertion order if
+        omitted. Since x_values can be arbitrary/uneven, choose box_width/
+        box_spacing small enough relative to how close your groups actually
+        are -- overlap between groups is not auto-detected.
+    :param box_width: width of each individual box
+    :param box_spacing: spacing between adjacent boxes within a group
+        (defaults to box_width * 1.1)
+    :param ax: existing Axes to draw on (a new figure is created if None)
+    :return: the Axes drawn on
+    """
+    if ax is None:
+        _, ax = plt.subplots()
+
+    group_names = list(results_by_group.keys())
+    category_names = list(next(iter(results_by_group.values())).keys())
+    n_categories = len(category_names)
+    box_spacing = box_width * 1.1 if box_spacing is None else box_spacing
+
+    group_positions = (
+        {group: float(i) for i, group in enumerate(group_names)}
+        if x_values is None
+        else dict(x_values)
+    )
+
+    offsets = (np.arange(n_categories) - (n_categories - 1) / 2) * box_spacing
+    colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+
+    for cat_idx, category in enumerate(category_names):
+        color = colors[cat_idx % len(colors)]
+        for group_idx, group in enumerate(group_names):
+            result = results_by_group[group].get(category)
+            if result is None:
+                continue
+            true_value = None
+            if true_values is not None:
+                true_value = true_values.get(group, {}).get(category)
+            plot_posterior_box(
+                result,
+                parameter=parameter,
+                position=group_positions[group] + offsets[cat_idx],
+                width=box_width,
+                ax=ax,
+                true_value=true_value,
+                color=color,
+                label=category if group_idx == 0 else None,
+            )
+
+    ax.set_xticks([group_positions[group] for group in group_names])
+    ax.set_xticklabels(group_names)
+    ax.set_ylabel(parameter)
+    ax.legend()
+    return ax

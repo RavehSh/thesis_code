@@ -28,6 +28,7 @@ from typing import Mapping, Optional, Sequence, Union
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from numba import njit
 
 ArrayLike = Union[Sequence[float], Mapping[str, float], pd.Series]
 
@@ -103,6 +104,65 @@ def prepare_lineage_arrays(
     return LineageData(padded_values, valid_mask, lineage_lengths, lineage_ids)
 
 
+@njit(cache=True)
+def _neg_log_likelihood_loop(
+    padded_values: np.ndarray,
+    valid_mask: np.ndarray,
+    lineage_means: np.ndarray,
+    phi: float,
+    process_var: float,
+    measurement_var: float,
+    predictive_var: float,
+) -> float:
+    """
+    The time-step Kalman recursion at the heart of neg_log_posterior (Eq.
+    D.14-D.23), JIT-compiled with numba. Algebraically identical to that
+    function's inner loop -- kept in raw numpy arrays/scalars (no pandas or
+    LineageData) since numba's nopython mode can't compile those directly.
+
+    Numba win here specifically: with many lineages, the per-step numpy calls
+    (np.log, np.where, ...) are already amortized across a large array, so
+    plain numpy is fine. With few lineages and many time steps (the
+    problematic case -- see mytools/bayesian_mcmc_py_README.md), those same
+    calls' fixed Python/numpy dispatch overhead dominates, since there's
+    almost no real array work to amortize it against. Compiling the loop
+    removes that overhead entirely, so cost scales with actual arithmetic,
+    not with how many separate numpy calls the loop makes.
+    """
+    predictive_mean = lineage_means.copy()  # a_{l,1|0} = mu_l (Eq. D.17), one value per lineage
+    neg_log_likelihood = 0.0
+
+    for step in range(padded_values.shape[1]):
+        still_active = valid_mask[:, step]
+        if not np.any(still_active):
+            continue
+        observed = padded_values[:, step]
+
+        innovation_var = predictive_var + measurement_var  # S, Eq. D.15 (shared across lineages)
+        if innovation_var <= 0 or not np.isfinite(innovation_var):
+            return _INVALID_PARAMS_PENALTY
+
+        innovation = observed - predictive_mean  # nu, per lineage
+        neg_log_likelihood += np.sum(
+            still_active
+            * (0.5 * np.log(2.0 * np.pi * innovation_var) + 0.5 * innovation ** 2 / innovation_var)
+        )  # Eq. D.14/D.23 negative log density, counted only where a real observation exists this step
+
+        kalman_gain = predictive_var / innovation_var  # K, Eq. D.18 (shared across lineages)
+        filtered_mean = predictive_mean + kalman_gain * innovation  # m, Eq. D.19, per lineage
+        filtered_var = max((1.0 - kalman_gain) * predictive_var, _VARIANCE_FLOOR)  # C, Eq. D.20
+
+        # Only advance lineages that had a real observation this step; finished
+        # lineages keep their last state (irrelevant, since still_active stays
+        # False for them from here on).
+        predictive_mean = np.where(
+            still_active, lineage_means + phi * (filtered_mean - lineage_means), predictive_mean
+        )  # Eq. D.21
+        predictive_var = max(phi ** 2 * filtered_var + process_var, _VARIANCE_FLOOR)  # Eq. D.22
+
+    return neg_log_likelihood
+
+
 def neg_log_posterior(params: np.ndarray, lineage_data: LineageData) -> float:
     """
     Negative log posterior density (up to an additive constant) of `params`
@@ -112,12 +172,14 @@ def neg_log_posterior(params: np.ndarray, lineage_data: LineageData) -> float:
     (e.g. a MAP optimizer via scipy.optimize.minimize).
 
     Vectorization note: the Kalman gain/variance recursion (predictive_var,
-    kalman_gain, innovation_var, filtered_var below) depends only on the
-    shared hyperparameters (alpha, sigma_xi, sigma_meas) and how many steps
-    have elapsed -- never on a lineage's own mean or data -- so it is
-    identical across all lineages at a given step. This lets us update every
-    lineage's predictive mean at once with numpy, instead of looping over
-    lineages the way the original C++ does.
+    kalman_gain, innovation_var, filtered_var) depends only on the shared
+    hyperparameters (alpha, sigma_xi, sigma_meas) and how many steps have
+    elapsed -- never on a lineage's own mean or data -- so it is identical
+    across all lineages at a given step. This lets every lineage's predictive
+    mean update at once with numpy, instead of looping over lineages the way
+    the original C++ does. That per-step recursion is delegated to
+    _neg_log_likelihood_loop, numba-compiled since the time-step loop itself
+    can't be vectorized away (each step depends on the previous one).
     """
     n_lineages = lineage_data.padded_values.shape[0]
     lineage_means = params[:n_lineages]
@@ -141,36 +203,12 @@ def neg_log_posterior(params: np.ndarray, lineage_data: LineageData) -> float:
     if not np.isfinite(predictive_var) or predictive_var <= 0:
         return _INVALID_PARAMS_PENALTY
 
-    predictive_mean = lineage_means.copy()  # a_{l,1|0} = mu_l (Eq. D.17), one value per lineage
-    neg_log_likelihood = 0.0
-
-    for step in range(lineage_data.padded_values.shape[1]):
-        still_active = lineage_data.valid_mask[:, step]
-        if not np.any(still_active):
-            continue
-        observed = lineage_data.padded_values[:, step]
-
-        innovation_var = predictive_var + measurement_var  # S, Eq. D.15 (shared across lineages)
-        if innovation_var <= 0 or not np.isfinite(innovation_var):
-            return _INVALID_PARAMS_PENALTY
-
-        innovation = observed - predictive_mean  # nu, per lineage
-        neg_log_likelihood += np.sum(
-            still_active
-            * (0.5 * np.log(2.0 * np.pi * innovation_var) + 0.5 * innovation ** 2 / innovation_var)
-        )  # Eq. D.14/D.23 negative log density, counted only where a real observation exists this step
-
-        kalman_gain = predictive_var / innovation_var  # K, Eq. D.18 (shared across lineages)
-        filtered_mean = predictive_mean + kalman_gain * innovation  # m, Eq. D.19, per lineage
-        filtered_var = max((1.0 - kalman_gain) * predictive_var, _VARIANCE_FLOOR)  # C, Eq. D.20
-
-        # Only advance lineages that had a real observation this step; finished
-        # lineages keep their last state (irrelevant, since still_active stays
-        # False for them from here on).
-        predictive_mean = np.where(
-            still_active, lineage_means + phi * (filtered_mean - lineage_means), predictive_mean
-        )  # Eq. D.21
-        predictive_var = max(phi ** 2 * filtered_var + process_var, _VARIANCE_FLOOR)  # Eq. D.22
+    neg_log_likelihood = _neg_log_likelihood_loop(
+        lineage_data.padded_values, lineage_data.valid_mask, lineage_means,
+        phi, process_var, measurement_var, predictive_var,
+    )
+    if neg_log_likelihood == _INVALID_PARAMS_PENALTY:
+        return _INVALID_PARAMS_PENALTY
 
     # Gaussian prior on lineage means, Eq. D.26 (additive normalization constant dropped, as in the original)
     neg_log_prior = n_lineages * np.log(sigma_epsilon) + 0.5 * np.sum(

@@ -91,8 +91,9 @@ class MCMCResult:
   sigma_xi, sigma_meas) and step index — never on a lineage's own mean or
   data — because all lineages share the same stationary initialization. So
   it's computed once per time step and broadcast across lineages with numpy,
-  rather than looping per-lineage like the C++ does. Only the time-step loop
-  remains in Python.
+  rather than looping per-lineage like the C++ does. The remaining time-step
+  loop is delegated to `_neg_log_likelihood_loop`, which is `numba`-JIT-
+  compiled rather than run in plain Python (see "Performance" below).
 - **Single scalar acceptance rate**, not per-parameter: the original C++
   tracks per-dimension `accCount`/`accTotal`, but since the MCMC proposal is
   joint (one accept/reject decision for the whole vector), these are
@@ -118,6 +119,32 @@ heuristics, not from the paper):
 
 Override via `run_bayesian_mcmc(lower_bounds=..., upper_bounds=...,
 initial_params=..., step_sizes=...)` if different choices are needed.
+
+## Performance: numba-compiled likelihood loop
+
+`neg_log_posterior`'s time-step loop can't be vectorized away across time
+(each step depends on the previous one's filtered state), only across
+lineages within a step. That's fine when there are many lineages — the
+per-step numpy calls are amortized across a sizeable array — but with few
+lineages and many generations per lineage, those same calls' fixed
+Python/numpy dispatch overhead dominates, since there's little real
+arithmetic to amortize it against. Concretely: 1 lineage × 400 generations
+was measured at ~15-20x slower per MCMC iteration than 20 lineages × 20
+generations, despite identical total data volume — the cost tracks the
+number of generations per lineage, not total observation count.
+
+Fix: the time-step recursion is factored out into `_neg_log_likelihood_loop`
+(raw numpy arrays/scalars in, no pandas or `LineageData` — numba's nopython
+mode can't compile those), decorated `@njit(cache=True)`. Verified numerically
+identical to the pre-refactor version across a fixed set of test parameter
+vectors (valid, overshoot `alpha`, and both invalid-domain penalty cases) on
+both lineage shapes above. Measured speedup (500-iteration timing): ~29x for
+1 lineage × 400 generations, ~4x for 20 lineages × 20 generations.
+
+**New dependency:** `numba` (tested with 0.58.1). First call to a
+numba-compiled function per process pays a one-time JIT compilation cost
+(sub-second); `cache=True` persists the compiled machine code to disk so this
+isn't repeated on every run.
 
 ## Deferred future work (explicitly NOT built yet — build only if asked)
 

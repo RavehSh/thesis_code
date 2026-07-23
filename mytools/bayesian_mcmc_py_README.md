@@ -4,9 +4,12 @@ Python/numpy/pandas port of `bayesian_mcmc.cpp` (Rcpp), implementing the
 Bayesian AR(1) cell-size regulation model from Biswas, Sheinman & Amir,
 "Bayesian Inference of Cell Size Regulation Strategy" (Appendix D).
 
-**Status:** written but not executed/tested (ported by reasoning through the
-C++ line-by-line and mapping to the paper's equations, not by running it —
-see Testing below). Sanity-check on synthetic data before trusting results.
+**Status:** ported by reasoning through the C++ line-by-line and mapping to
+the paper's equations, then verified against synthetic data with known
+parameters (see Testing below) — recovery confirmed, with two identifiability
+caveats documented there (`alpha` mirror mode; weak `sigma_xi`/`sigma_meas`
+split). The likelihood's numba-compiled hot loop was separately checked
+numerically identical to the pre-numba version (see Performance below).
 
 ## Model
 
@@ -76,6 +79,45 @@ class MCMCResult:
 ```
 `result.summary.loc["alpha"]` gives mean + the paper's 95% credible interval
 (2.5/97.5 percentiles) directly — this was a specific ease-of-use requirement.
+
+```python
+plot_posterior_box(result: MCMCResult, parameter="alpha", position=0, width=0.6,
+                    ax=None, true_value=None, color=None, label=None)
+plot_posterior_groups(results_by_group: Mapping[str, Mapping[str, MCMCResult]],
+                       parameter="alpha", true_values=None, x_values=None,
+                       box_width=0.6, box_spacing=None, ax=None)
+```
+Box-plot helpers for a single `MCMCResult` and for a grouped comparison across
+several (e.g. one group per dataset, one box per cell-cycle transition type
+within each group), respectively. `true_value`/`true_values` draw a short
+dashed marker local to each box (not a full-width line), so multiple
+true values coexist cleanly on one shared `ax`.
+
+### `mytools/bayesian_mcmc_diagnostics.py`
+
+Built on top of the public API above, kept in its own file so the core module
+stays a lean port (see "Performance" below for why this split exists in
+spirit). Checks for the `alpha` mirror-mode identifiability issue (see
+Testing status):
+
+```python
+alpha_profile(data, base_params, lineage_col=..., generation_col=..., value_col=...,
+              alpha_grid=None, alpha_max=2-1e-9) -> pd.Series
+plot_alpha_profile(profile: pd.Series, true_value=None, ax=None)
+```
+Sampler-free log-posterior sweep over a grid of `alpha` values, holding every
+other parameter fixed at `base_params` (e.g. the true params from a synthetic
+simulation, or a finished run's `result.summary["mean"]`). `plot_alpha_profile`
+marks `true_value` and its mirror `2 - true_value`.
+
+```python
+multi_chain_alpha_check(data, alpha_inits=(0.2, 0.5, 0.8, 1.2, 1.5, 1.8), ...,
+                         alpha_max=2-1e-9, seed=1, **mcmc_kwargs) -> Dict[float, MCMCResult]
+plot_multi_chain_alpha(results_by_init: Mapping[float, MCMCResult], true_value=None, ax=None)
+```
+Runs one independent chain per starting `alpha` (straddling 1) on the same
+data; chains landing in visibly different places is a live confirmation of
+mode-trapping rather than just slow mixing.
 
 ## Key design decisions (agreed with user)
 
@@ -162,15 +204,50 @@ isn't repeated on every run.
 
 ## Testing status / caveat
 
-This file has not been executed or run against real/synthetic data in the
-authoring session (by the user's explicit choice — they test in their own
-project with a proper venv). Before relying on results, recommend a smoke
-test: simulate data from the model with known `alpha`/noise parameters, run
-`run_bayesian_mcmc`, and confirm the posterior recovers the true values
-(especially watch: the vectorized Kalman recursion in `neg_log_posterior`,
-`.clip()`/`.update()` override mechanics in `_apply_overrides` /
-`run_bayesian_mcmc`, and pandas Series/ndarray index alignment throughout
-`_default_parameter_setup`).
+Smoke-tested via `simulations/linear_linages_sim_for_bayse.py`'s
+`simulate_lineages`: generates synthetic data from the model with known
+`alpha`/noise parameters (matching the sampler's own stationary
+initialization, Eq. D.16-D.17), runs `run_bayesian_mcmc`, and compares
+`result.summary` against the true values. Recovery confirmed, subject to two
+identifiability caveats found and characterized during this testing (both
+have dedicated diagnostics in `mytools/bayesian_mcmc_diagnostics.py`):
+
+- **`alpha` mirror-mode symmetry (`alpha <-> 2-alpha`).** The Kalman variance
+  recursion in `neg_log_posterior` depends on `alpha` only through
+  `phi^2=(1-alpha)^2` and `alpha*(2-alpha)` — both exactly symmetric under
+  `alpha <-> 2-alpha`. Only the *mean* recursion breaks the symmetry (depends
+  on phi's actual sign), and that signal is weak with short lineages, low
+  SNR, or `alpha` near 1 (where `phi->0`). With `alpha_max=2-1e-9` (the full
+  mixed-strategy range), the joint random-walk sampler can wander into and
+  get trapped in a spurious mirror mode near `2-alpha_true`, badly biasing
+  recovered `alpha`. Keeping `alpha_max` at the module default (`1-1e-9`,
+  sizer/adder/timer range only) avoids this and is the principled choice
+  unless overshoot (`alpha>1`) strategies are actually expected biologically.
+  Diagnose with `alpha_profile`/`plot_alpha_profile` (sampler-free log-
+  posterior sweep, marks the mirror value) or `multi_chain_alpha_check` (do
+  chains starting on opposite sides of `alpha=1` converge differently?).
+  More MCMC iterations do **not** fix this — it's mode-trapping /
+  non-identifiability, not slow-but-correct mixing.
+- **`sigma_xi`/`sigma_meas` weakly jointly identified.** Only their combined
+  contribution to the one-step-ahead innovation variance
+  (`predictive_var + measurement_var`) is well constrained by the
+  likelihood; the split between intrinsic vs measurement noise needs
+  multi-lag autocorrelation structure to resolve, which is a weak signal
+  with short lineages. Symptom: posterior samples of `(sigma_xi, sigma_meas)`
+  scatter along a near-circular ridge (`sigma_xi^2+sigma_meas^2 ~= const`)
+  rather than concentrating at the true point. Fix is *more generations per
+  lineage*, not more lineages or more iterations.
+
+Also watch, if modifying the code: the numba-compiled loop in
+`_neg_log_likelihood_loop` (see Performance below), `.clip()`/`.update()`
+override mechanics in `_apply_overrides`/`run_bayesian_mcmc`, and pandas
+Series/ndarray index alignment throughout `_default_parameter_setup`.
+
+Separately, note `simulate_lineages` does not validate that
+`sigma_xi`/`sigma_meas`/`sigma_epsilon` are positive — passing 0 silently
+produces a degenerate dataset (most severely for `sigma_xi=0`, which makes
+the simulated data literally uninformative about `alpha`) rather than
+erroring. Not currently guarded against, by choice.
 
 ## Source correspondence
 

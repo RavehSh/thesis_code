@@ -6,6 +6,12 @@ import pandas as pd
 import matplotlib.pyplot as plt
 
 from mytools.bayesian_mcmc import parameter_names, plot_posterior_box, run_bayesian_mcmc
+from mytools.bayesian_mcmc_diagnostics import (
+    alpha_profile,
+    multi_chain_alpha_check,
+    plot_alpha_profile,
+    plot_multi_chain_alpha,
+)
 
 _HYPERPARAM_NAMES = ["sigma_xi", "alpha", "mu_epsilon", "sigma_epsilon", "sigma_meas"]
 
@@ -108,34 +114,53 @@ def simulate_lineages(
 if __name__ == "__main__":
     # Smoke test (see mytools/bayesian_mcmc_py_README.md "Testing status"): simulate from known
     # parameters, run the sampler, and check the true values fall inside the recovered 95% CIs.
-    true_alpha = 0.7
+    true_alpha = 0.2
 
     sim_data, sim_true_params = simulate_lineages(
         num_lineages=20,
         lineage_length=20,
         alpha=true_alpha,
         mu_epsilon=10.0,
-        sigma_epsilon=0.0,
+        sigma_epsilon=0.1,
         # sigma_epsilon=0.3,
         # sigma_xi=0.7,
         sigma_xi=0.1,
-        sigma_meas=0.01,
+        sigma_meas=0.1,
         seed=None,
     )
 
-    result = run_bayesian_mcmc(
+    # result = run_bayesian_mcmc(
+    #     sim_data,
+    #     alpha_max=1 - 1e-9,  # allow the full mixed-strategy range since true_alpha == 1 here
+    #     seed=0,
+    #     n_iter=80_000,
+    #     burn_in=20_000,
+    # )
+    #
+    # comparison = result.summary.copy()
+    # comparison["true"] = sim_true_params
+    # comparison["in_95pct_ci"] = comparison["true"].between(comparison["2.5%"], comparison["97.5%"])
+    #
+    # # Hyperparameters only by default -- the per-lineage mu_i rows are rarely of interest.
+    # print(comparison.loc[_HYPERPARAM_NAMES])
+    # print(f"\nacceptance rate: {result.diagnostics['acceptance_rate']:.3f}")
+    #
+    # plot_posterior_box(result, parameter="alpha", true_value=true_alpha)
+    # plt.show()
+
+    # Mirror-mode diagnostics (see mytools/bayesian_mcmc_diagnostics.py): the Kalman variance
+    # recursion is symmetric under alpha <-> 2-alpha, so allowing the full (0, 2) range risks the
+    # sampler getting trapped near 2 - true_alpha. Both checks below use alpha_max=2-eps on purpose,
+    # to see whether that spurious region shows up, even though the run above stays capped at 1-eps.
+    profile = alpha_profile(sim_data, sim_true_params, alpha_max=2 - 1e-9)
+    plot_alpha_profile(profile, true_value=true_alpha)
+    plt.show()
+
+    chains = multi_chain_alpha_check(
         sim_data,
-        alpha_max=2 - 1e-9,  # allow the full mixed-strategy range since true_alpha == 1 here
-        seed=0,
+        alpha_max=2 - 1e-9,
+        n_iter=80_000,
+        burn_in=20_000,
     )
-
-    comparison = result.summary.copy()
-    comparison["true"] = sim_true_params
-    comparison["in_95pct_ci"] = comparison["true"].between(comparison["2.5%"], comparison["97.5%"])
-
-    # Hyperparameters only by default -- the per-lineage mu_i rows are rarely of interest.
-    print(comparison.loc[_HYPERPARAM_NAMES])
-    print(f"\nacceptance rate: {result.diagnostics['acceptance_rate']:.3f}")
-
-    plot_posterior_box(result, parameter="alpha", true_value=true_alpha)
+    plot_multi_chain_alpha(chains, true_value=true_alpha)
     plt.show()

@@ -91,10 +91,17 @@ def bootstrap(data, f, n_iter=1000, random_state=None) -> Tuple[dict, np.ndarray
 
     rng = np.random.default_rng(random_state)
     distribution = np.empty(n_iter)
+
     for i in range(n_iter):
-        idx = rng.integers(0, n, size=n)
-        resampled = [a[idx] for a in arrays]
-        distribution[i] = f(*resampled)
+        while True:
+            idx = rng.integers(0, n, size=n)
+            resampled = [a[idx] for a in arrays]
+            val = f(*resampled)
+
+            # Resampling if NAN
+            if not np.isnan(val):
+                distribution[i] = val
+                break
 
     percentiles = np.percentile(distribution, [2.5, 25, 50, 75, 97.5])
     summary = {

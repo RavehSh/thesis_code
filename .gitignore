@@ -19,3 +19,4 @@ out/
 Notebooks/
 
 run_tests.py
+/mytools/__run_tests_tools.py

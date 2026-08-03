@@ -143,9 +143,12 @@ def _neg_log_likelihood_loop(
             return _INVALID_PARAMS_PENALTY
 
         innovation = observed - predictive_mean  # nu, per lineage
+        # np.where (not a bool-mask multiply) -- padded_values is NaN for lineages already
+        # finished this step, and 0 * NaN is NaN, not 0, which would silently poison the sum
+        # whenever lineages have unequal lengths.
+        step_term = 0.5 * np.log(2.0 * np.pi * innovation_var) + 0.5 * innovation ** 2 / innovation_var
         neg_log_likelihood += np.sum(
-            still_active
-            * (0.5 * np.log(2.0 * np.pi * innovation_var) + 0.5 * innovation ** 2 / innovation_var)
+            np.where(still_active, step_term, 0.0)
         )  # Eq. D.14/D.23 negative log density, counted only where a real observation exists this step
 
         kalman_gain = predictive_var / innovation_var  # K, Eq. D.18 (shared across lineages)

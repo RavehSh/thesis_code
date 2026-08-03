@@ -19,7 +19,8 @@ def linear_regression_coefficients(X, Y) -> tuple:
     y = valid.iloc[:, 1]
     return np.polyfit(x, y, 1)
 
-def plot_heatmap(df, title,vmin=-1,vmax=1,show_values = True, label="Correlation"):
+
+def plot_heatmap(df, title, vmin=-1, vmax=1, show_values=True, label="Correlation"):
     plt.imshow(df, cmap='coolwarm', vmin=vmin, vmax=vmax)
     plt.colorbar(label=label)
     plt.xticks(ticks=range(len(df)), labels=df.columns, rotation=90)
@@ -27,16 +28,15 @@ def plot_heatmap(df, title,vmin=-1,vmax=1,show_values = True, label="Correlation
     plt.title(title)
     plt.tight_layout()
     if show_values:
-        for i in range(df.shape[0]):      # row index
+        for i in range(df.shape[0]):  # row index
             for j in range(df.shape[1]):  # column index
                 plt.text(
-                    j,                    # x-position (column)
-                    i,                    # y-position (row)
+                    j,  # x-position (column)
+                    i,  # y-position (row)
                     f"{df.iloc[i, j]:.3f}",
                     ha="center", va="center",
                     fontsize=7, color="black"
                 )
-
 
 
 def get_conditioned_variable(X, Y):
@@ -45,7 +45,7 @@ def get_conditioned_variable(X, Y):
     :return: res
     """
     a, b = linear_regression_coefficients(X, Y)
-    return Y - (a * X + b)
+    return Y - (a*X + b)
 
 
 def get_conditioned_df(df: pd.DataFrame, conditioned_on: str, columns=None) -> pd.DataFrame:
@@ -56,9 +56,10 @@ def get_conditioned_df(df: pd.DataFrame, conditioned_on: str, columns=None) -> p
     conditioned_df = pd.DataFrame(index=df.index)
     for col in columns:
         if col != conditioned_on:
-            conditioned_df[col+suffix] = get_conditioned_variable(df[conditioned_on],df[col])
+            conditioned_df[col + suffix] = get_conditioned_variable(df[conditioned_on], df[col])
 
     return conditioned_df
+
 
 def get_correlation_matrix(df: pd.DataFrame, cols=None) -> pd.DataFrame:
     """
@@ -109,14 +110,27 @@ def bootstrap(data, f, n_iter=1000, random_state=None) -> Tuple[dict, np.ndarray
     return summary, distribution
 
 
+def bootstrap_correlation(x, y, n_iter=1000, random_state=None) -> Tuple[dict, np.ndarray]:
+    """
+    A wrapper for the bootstrap function, to run specifically for corr(x,y)
+    :param x: 1st array
+    :param y: 2nd array
+    :param n_iter: number of bootstrap itterations
+    :return: (summary, distribution) where summary is a dict with mean, std and percentiles
+    [2.5, 25, 50, 75, 97.5], and distribution is the array of corr(x*,y*) evaluated on each resample
+    """
+    return bootstrap([x, y], f=lambda x, y: np.corrcoef(x, y)[0, 1],
+                     n_iter=n_iter, random_state=random_state)
+
+
 def plot_boxplot(
-    distribution,
-    position: float = 0,
-    width: float = 0.6,
-    ax=None,
-    true_value: Optional[float] = None,
-    color: Optional[str] = None,
-    label: Optional[str] = None,
+        distribution,
+        position: float = 0,
+        width: float = 0.6,
+        ax=None,
+        true_value: Optional[float] = None,
+        color: Optional[str] = None,
+        label: Optional[str] = None,
 ):
     """
     Box plot of a single bootstrap (or other) distribution.
@@ -141,19 +155,19 @@ def plot_boxplot(
         bp["boxes"][0].set_label(label)
     if true_value is not None:
         ax.hlines(
-            true_value, position - width / 2, position + width / 2,
+            true_value, position - width/2, position + width/2,
             colors=color if color is not None else "black", linestyles="--",
         )
     return ax
 
 
 def plot_boxplot_groups(
-    distributions_by_group: Mapping[str, Mapping[str, np.ndarray]],
-    true_values: Optional[Mapping[str, Mapping[str, float]]] = None,
-    x_values: Optional[Mapping[str, float]] = None,
-    box_width: float = 0.6,
-    box_spacing: Optional[float] = None,
-    ax=None,
+        distributions_by_group: Mapping[str, Mapping[str, np.ndarray]],
+        true_values: Optional[Mapping[str, Mapping[str, float]]] = None,
+        x_values: Optional[Mapping[str, float]] = None,
+        box_width: float = 0.6,
+        box_spacing: Optional[float] = None,
+        ax=None,
 ):
     """
     Grouped box plot built out of plot_boxplot: one group of boxes per dataset, one box per
@@ -179,7 +193,7 @@ def plot_boxplot_groups(
     group_names = list(distributions_by_group.keys())
     category_names = list(next(iter(distributions_by_group.values())).keys())
     n_categories = len(category_names)
-    box_spacing = box_width * 1.1 if box_spacing is None else box_spacing
+    box_spacing = box_width*1.1 if box_spacing is None else box_spacing
 
     group_positions = (
         {group: float(i) for i, group in enumerate(group_names)}
@@ -187,11 +201,11 @@ def plot_boxplot_groups(
         else dict(x_values)
     )
 
-    offsets = (np.arange(n_categories) - (n_categories - 1) / 2) * box_spacing
+    offsets = (np.arange(n_categories) - (n_categories - 1)/2)*box_spacing
     colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
 
     for cat_idx, category in enumerate(category_names):
-        color = colors[cat_idx % len(colors)]
+        color = colors[cat_idx%len(colors)]
         for group_idx, group in enumerate(group_names):
             distribution = distributions_by_group[group].get(category)
             if distribution is None:

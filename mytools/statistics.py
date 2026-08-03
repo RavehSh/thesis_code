@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from typing import Tuple
+from typing import Tuple, Mapping, Optional
 
 
 def linear_regression_coefficients(X, Y) -> tuple:
@@ -70,6 +70,149 @@ def get_correlation_matrix(df: pd.DataFrame, cols=None) -> pd.DataFrame:
     if cols is None:
         cols = df.columns
     return df[cols].corr()
+
+
+def bootstrap(data, f, n_iter=1000, random_state=None) -> Tuple[dict, np.ndarray]:
+    """
+    Bootstrap the empirical distribution of f(data) by resampling data with replacement.
+    :param data: array-like, or tuple/list of equal-length array-likes (resampled with shared indices,
+    so paired relationships like df[x], df[y] are preserved)
+    :param f: callable applied to the resampled data each iteration, returning a scalar,
+    e.g. lambda x, y: np.corrcoef(x, y)[0, 1]
+    :param n_iter: number of bootstrap iterations
+    :param random_state: seed or np.random.Generator for reproducibility
+    :return: (summary, distribution) where summary is a dict with mean, std and percentiles
+    [2.5, 25, 50, 75, 97.5], and distribution is the array of f evaluated on each resample
+    """
+    arrays = data if isinstance(data, (tuple, list)) else (data,)
+    arrays = [np.asarray(a) for a in arrays]
+    n = len(arrays[0])
+
+    rng = np.random.default_rng(random_state)
+    distribution = np.empty(n_iter)
+    for i in range(n_iter):
+        idx = rng.integers(0, n, size=n)
+        resampled = [a[idx] for a in arrays]
+        distribution[i] = f(*resampled)
+
+    percentiles = np.percentile(distribution, [2.5, 25, 50, 75, 97.5])
+    summary = {
+        "mean": distribution.mean(),
+        "std": distribution.std(),
+        "p2.5": percentiles[0],
+        "p25": percentiles[1],
+        "p50": percentiles[2],
+        "p75": percentiles[3],
+        "p97.5": percentiles[4],
+    }
+
+    return summary, distribution
+
+
+def plot_boxplot(
+    distribution,
+    position: float = 0,
+    width: float = 0.6,
+    ax=None,
+    true_value: Optional[float] = None,
+    color: Optional[str] = None,
+    label: Optional[str] = None,
+):
+    """
+    Box plot of a single bootstrap (or other) distribution.
+    :param distribution: array of samples, e.g. the distribution returned by bootstrap()
+    :param position: x position to draw the box at
+    :param width: box width
+    :param ax: existing Axes to draw on (a new figure is created if None)
+    :param true_value: optional reference value, drawn as a short dashed marker spanning
+    just this box's width
+    :param color: optional box (and true-value marker) color
+    :param label: optional legend label for this box
+    :return: the Axes drawn on
+    """
+    if ax is None:
+        _, ax = plt.subplots()
+
+    bp = ax.boxplot(np.asarray(distribution), positions=[position], widths=width, patch_artist=True, manage_ticks=False)
+    if color is not None:
+        for patch in bp["boxes"]:
+            patch.set_facecolor(color)
+    if label is not None:
+        bp["boxes"][0].set_label(label)
+    if true_value is not None:
+        ax.hlines(
+            true_value, position - width / 2, position + width / 2,
+            colors=color if color is not None else "black", linestyles="--",
+        )
+    return ax
+
+
+def plot_boxplot_groups(
+    distributions_by_group: Mapping[str, Mapping[str, np.ndarray]],
+    true_values: Optional[Mapping[str, Mapping[str, float]]] = None,
+    x_values: Optional[Mapping[str, float]] = None,
+    box_width: float = 0.6,
+    box_spacing: Optional[float] = None,
+    ax=None,
+):
+    """
+    Grouped box plot built out of plot_boxplot: one group of boxes per dataset, one box per
+    category within each group, colored consistently per category across groups with one
+    legend entry per category.
+
+    :param distributions_by_group: nested dict {group_label: {category_label: distribution}}
+    :param true_values: optional, same nested shape as distributions_by_group -- a missing
+    group, a missing category, or the whole argument may be None; boxes with no known true
+    value simply get no reference marker
+    :param x_values: optional {group_label: x position} -- defaults to evenly spaced integer
+    positions in insertion order if omitted. Since x_values can be arbitrary/uneven, choose
+    box_width/box_spacing small enough relative to how close your groups actually are --
+    overlap between groups is not auto-detected.
+    :param box_width: width of each individual box
+    :param box_spacing: spacing between adjacent boxes within a group (defaults to box_width * 1.1)
+    :param ax: existing Axes to draw on (a new figure is created if None)
+    :return: the Axes drawn on
+    """
+    if ax is None:
+        _, ax = plt.subplots()
+
+    group_names = list(distributions_by_group.keys())
+    category_names = list(next(iter(distributions_by_group.values())).keys())
+    n_categories = len(category_names)
+    box_spacing = box_width * 1.1 if box_spacing is None else box_spacing
+
+    group_positions = (
+        {group: float(i) for i, group in enumerate(group_names)}
+        if x_values is None
+        else dict(x_values)
+    )
+
+    offsets = (np.arange(n_categories) - (n_categories - 1) / 2) * box_spacing
+    colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+
+    for cat_idx, category in enumerate(category_names):
+        color = colors[cat_idx % len(colors)]
+        for group_idx, group in enumerate(group_names):
+            distribution = distributions_by_group[group].get(category)
+            if distribution is None:
+                continue
+            true_value = None
+            if true_values is not None:
+                true_value = true_values.get(group, {}).get(category)
+            plot_boxplot(
+                distribution,
+                position=group_positions[group] + offsets[cat_idx],
+                width=box_width,
+                ax=ax,
+                true_value=true_value,
+                color=color,
+                label=category if group_idx == 0 else None,
+            )
+
+    ax.set_xticks([group_positions[group] for group in group_names])
+    ax.set_xticklabels(group_names)
+    ax.legend()
+    return ax
 
 
 def get_linreg_matrices(df: pd.DataFrame, x_cols=None, y_cols=None) -> Tuple[pd.DataFrame, pd.DataFrame]:

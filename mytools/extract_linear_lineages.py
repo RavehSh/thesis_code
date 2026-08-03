@@ -97,3 +97,12 @@ def keep_long_linear_lineages(data: pd.DataFrame, index_column="cell_index", mot
     filtered_df = df_lineage_labeled.loc[keep_indices]
     return filtered_df.reset_index()
 
+
+def filter_short_lineages(lineages_df, min_lin_length=3):
+    """
+    remove all rows that belong to a
+    :param lineages_df: a df with a "Lineage" column, typically output of keep_long_linear_lineages
+    :param min_lin_length: minimal kept lineage length
+    :return: a filtered dataframe
+    """
+    return lineages_df.groupby("Lineage").filter(lambda group: len(group) >= min_lin_length)

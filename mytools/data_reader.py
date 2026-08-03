@@ -19,7 +19,7 @@ SOURCE_DICT = {
     LB: ["Lb", "Lbirth", "Vb"],
     LC: ["Lc", "LcAuto", "Vc"],
     LD: ["Ld", "Ldiv", "Vd"],
-    LN: ["Ln","Vn"],
+    LN: ["Ln", "Vn"],
     GR: ["mu"]
 }
 BASIC_LI_LIST = ["Li", "Vi", "Lri"]
@@ -44,6 +44,7 @@ def from_file(path: str, sheet_name=None, sep="\t") -> pd.DataFrame:
     df = df.rename(columns=COLUMN_DICT)
     df = df.set_index(INDEX)
     return df
+
 
 def rename_df_cols(df: pd.DataFrame) -> pd.DataFrame:
     columns = [col for col in COLUMN_DICT.keys() if col in df.columns]

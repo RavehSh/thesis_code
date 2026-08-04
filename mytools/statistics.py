@@ -138,6 +138,7 @@ def plot_boxplot(
         true_value: Optional[float] = None,
         color: Optional[str] = None,
         label: Optional[str] = None,
+        show_outliers=False
 ):
     """
     Box plot of a single bootstrap (or other) distribution.
@@ -149,12 +150,14 @@ def plot_boxplot(
     just this box's width
     :param color: optional box (and true-value marker) color
     :param label: optional legend label for this box
+    :param show_outliers: choose weather to show outliers beyond whiskers
     :return: the Axes drawn on
     """
     if ax is None:
         _, ax = plt.subplots()
 
-    bp = ax.boxplot(np.asarray(distribution), positions=[position], widths=width, patch_artist=True, manage_ticks=False)
+    bp = ax.boxplot(np.asarray(distribution), positions=[position], widths=width, patch_artist=True,
+                    manage_ticks=False, showfliers=show_outliers)
     if color is not None:
         for patch in bp["boxes"]:
             patch.set_facecolor(color)
@@ -175,6 +178,7 @@ def plot_boxplot_groups(
         box_width: float = 0.6,
         box_spacing: Optional[float] = None,
         ax=None,
+        show_outliers=False,
 ):
     """
     Grouped box plot built out of plot_boxplot: one group of boxes per dataset, one box per
@@ -192,6 +196,7 @@ def plot_boxplot_groups(
     :param box_width: width of each individual box
     :param box_spacing: spacing between adjacent boxes within a group (defaults to box_width * 1.1)
     :param ax: existing Axes to draw on (a new figure is created if None)
+    :param show_outliers: choose weather to show outliers beyond whiskers
     :return: the Axes drawn on
     """
     if ax is None:
@@ -228,6 +233,7 @@ def plot_boxplot_groups(
                 true_value=true_value,
                 color=color,
                 label=category if group_idx == 0 else None,
+                show_outliers=show_outliers,
             )
 
     ax.set_xticks([group_positions[group] for group in group_names])

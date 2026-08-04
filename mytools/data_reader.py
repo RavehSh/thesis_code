@@ -54,7 +54,7 @@ def from_file(path: str, sheet_name=None, sep="\t", set_index=True) -> pd.DataFr
     return df
 
 
-def add_mother_data(df: pd.DataFrame, mother_columns=None, filter_nans=False) -> pd.DataFrame:
+def add_mother_data(df: pd.DataFrame, mother_columns=None, filter_missing_mother=False) -> pd.DataFrame:
     mother_columns = mother_columns or [LB, LC, LD, LI1]
     df = df.merge(
         df[mother_columns],
@@ -64,8 +64,8 @@ def add_mother_data(df: pd.DataFrame, mother_columns=None, filter_nans=False) ->
         suffixes=("", "_mother")
     )
 
-    if filter_nans:
-        df = df.dropna(how="any")
+    if filter_missing_mother:
+        df = df.dropna(subset=[mother_columns[0]+"_mother"])
 
     # Reorder columns so that they appear by chronological order
     new_columns = [col for col in df.columns if col.endswith("_mother")]

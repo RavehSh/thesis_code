@@ -574,3 +574,24 @@ def plot_posterior_groups(
     ax.set_ylabel(parameter)
     ax.legend()
     return ax
+
+
+def with_phi(result: MCMCResult) -> MCMCResult:
+    """
+    Derive phi = 1 - alpha (the AR(1) coefficient, model recap line at the top
+    of this file) as an extra "phi" column/row, returned as a new MCMCResult
+    so it plugs directly into plot_posterior_box/plot_posterior_groups
+    (parameter="phi") and result.summary.loc["phi"]. Does not mutate `result`.
+    """
+    samples = result.samples.copy()
+    samples["phi"] = 1.0 - samples["alpha"]
+
+    phi_summary_row = samples[["phi"]].describe(percentiles=[0.025, 0.5, 0.975]).T.drop(columns="count")
+    summary = pd.concat([result.summary, phi_summary_row])
+
+    return MCMCResult(
+        samples=samples,
+        log_posterior=result.log_posterior,
+        summary=summary,
+        diagnostics=result.diagnostics,
+    )

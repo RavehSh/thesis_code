@@ -38,7 +38,15 @@ def rename_df_cols(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def from_file(path: str, sheet_name=None, sep="\t", set_index=True) -> pd.DataFrame:
+def from_file(path: str, sheet_name=None, sep="\t", set_index=False) -> pd.DataFrame:
+    """
+    Read df from file and format according to cell-df format
+    :param path: file path
+    :param sheet_name: sheet name (in case of multiple sheet Excel file)
+    :param sep: seperator for text files
+    :param set_index: should cell_index be set as the df's index column
+    :return: a cell-formatted dataframe
+    """
     if path.endswith(".csv") or path.endswith(".txt"):
         df = pd.read_csv(path, sep=sep)
     elif path.endswith(".xlsx"):
@@ -55,17 +63,26 @@ def from_file(path: str, sheet_name=None, sep="\t", set_index=True) -> pd.DataFr
 
 
 def add_mother_data(df: pd.DataFrame, mother_columns=None, filter_missing_mother=False) -> pd.DataFrame:
+    """
+    Adds mother data to the dataframe, removes MOTHER_INDEX column
+    :param df: cell df - must contain a cell_index column
+    :param mother_columns: mother columns to add
+    :param filter_missing_mother: should rows with no mother data be removed
+    :return: a dataframe with additional mother data
+    """
     mother_columns = mother_columns or [LB, LC, LD, LI1]
+    # Adding index column - needed for merging on
+    mother_columns = mother_columns + [INDEX]
     df = df.merge(
         df[mother_columns],
         how="left",
         left_on=MOTHER_INDEX,
-        right_index=True,
+        right_on=INDEX,
         suffixes=("", "_mother")
     )
 
     if filter_missing_mother:
-        df = df.dropna(subset=[mother_columns[0]+"_mother"])
+        df = df.dropna(subset=[mother_columns[0] + "_mother"])
 
     # Reorder columns so that they appear by chronological order
     new_columns = [col for col in df.columns if col.endswith("_mother")]
@@ -73,6 +90,6 @@ def add_mother_data(df: pd.DataFrame, mother_columns=None, filter_missing_mother
     df = df[new_columns + old_columns]
 
     # Get rid of the redundant index - we already got the mother data we need
-    df = df.drop(columns=MOTHER_INDEX)
+    df = df.drop(columns=[MOTHER_INDEX,INDEX+"_mother"])
 
     return df

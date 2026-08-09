@@ -158,6 +158,8 @@ def plot_boxplot(
 
     bp = ax.boxplot(np.asarray(distribution), positions=[position], widths=width, patch_artist=True,
                     manage_ticks=False, showfliers=show_outliers)
+    for median in bp["medians"]:
+        median.set_color("black")
     if color is not None:
         for patch in bp["boxes"]:
             patch.set_facecolor(color)
@@ -166,7 +168,7 @@ def plot_boxplot(
     if true_value is not None:
         ax.hlines(
             true_value, position - width/2, position + width/2,
-            colors=color if color is not None else "black", linestyles="--",
+            colors="white", linestyles="--",
         )
     return ax
 

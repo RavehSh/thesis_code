@@ -6,7 +6,7 @@ cor(K,pR0)~ 1/sqrt(1+CV_kt^2/CV_pR^2
 import numpy as np
 from matplotlib import pyplot as plt
 
-from prot_single_cell_sim import _kt, _kappa, get_initial_values, pR_min
+from prot_single_cell_sim import _kt, _kappa, get_initial_values, pR_min, dAdt
 
 
 def sample_noisy_a_pR(a0, pR0, sa, spR, N_samples=400):
@@ -38,16 +38,21 @@ def sample_noisy_a_pR_dynamics(a0, pR0, sa, spR, N_samples=400, tR=0.3, ta=0.02,
     return a, pR
 
 
-def sample_noisy_a_pR_dynamics_2(a0, pR0, sa, spR, N_samples=400, tR=0.3, ta=0.2, dt=0.01):
+def sample_noisy_a_pR_dynamics_2(a0, pR0, sa, spR, N_samples=400, tR=0.1, ta=0.01, dt=0.001):
     n1 = np.random.randn(N_samples)
     n2 = np.random.randn(N_samples)
     a = np.zeros(N_samples)
     pR = np.zeros(N_samples)
-    a[0], pR[0] = a0, pR0
+    fR = np.zeros(N_samples)
+    a[0], pR[0], fR[0] = a0, pR0, pR0
 
     for t in range(N_samples - 1):
+        # a[t + 1] = np.clip(a[t] + dAdt(pR[t],0,a[t],False)*dt + np.sqrt(dt)*sa*n1[t],
+        #                    1e-12,None)
         a[t + 1] = a0 + (a[t] - a0)*np.exp(-dt/ta) + np.sqrt(1 - np.exp(-2*dt/ta))*sa*n1[t]
-        pR[t + 1] = pR[t] + _kt(a[t])*pR[t]*(pR0 - pR[t])*dt + np.sqrt(dt)*spR*n2[t]
+        pR[t + 1] = pR[t] + _kappa(a[t], pR[t])*(fR[t] - pR[t])*dt
+        # pR[t + 1] = pR[t] + _kappa(a[t],pR[t])*(fR[t] - pR[t])*dt + np.sqrt(dt)*spR*n2[t]
+        fR[t + 1] = pR0 + (fR[t] - pR0)*np.exp(-dt/tR) + np.sqrt(1 - np.exp(-2*dt/tR))*spR*n2[t]
 
     return a, pR
 
@@ -68,8 +73,10 @@ def predicted_k_pR_cor(a, pR):
 
 def main():
     a0, pR0 = get_initial_values()
-    a_vals = a0*np.linspace(0.7, 1.3, 30)
-    pR_vals = pR0*np.linspace(0.7, 1.3, 30)
+    # a_vals = a0*np.linspace(0.7, 1.3, 30)
+    a_vals = a0*np.linspace(0.999, 1.001, 30)
+    # pR_vals = pR0*np.linspace(0.7, 1.3, 30)
+    pR_vals = pR0*np.linspace(0.999, 1.001, 30)
 
     cv_ratios = []
     cv_ratios_fixed = []
@@ -79,10 +86,9 @@ def main():
             # prepping arrays
             s_a = a0*0.3*np.random.rand()
             s_pR = pR0*0.1*np.random.rand()
-            a, pR = sample_noisy_a_pR_dynamics_2(a_mean, pR_mean, s_a, s_pR)
+            a, pR = sample_noisy_a_pR_dynamics_2(a_mean, pR_mean, s_a, s_pR, N_samples=1000)
             # plt.plot(a)
             # plt.show()
-
 
             # getting K-pR correlation
             measured = measured_k_pR_cor(a, pR)
@@ -125,7 +131,7 @@ def main():
 
     ax2.legend(["simulated", "model"])
     ax2.set_title("K-pR correlation vs. CV ratio (fixed)")
-    ax2.set_xlabel("CV ratio ($CV_{KT}$/$CV_{PR-pR_{min}}$)")
+    ax2.set_xlabel(r'CV ratio ($CV_{KT}$/$CV_{\phi_R-\phi_{R,\min}}$)')
     ax2.set_ylabel("corr(GR,pR)")
 
     plt.xlim([0, 50])

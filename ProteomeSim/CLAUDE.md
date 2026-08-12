@@ -80,6 +80,14 @@ Visualisation controls (no re-simulation on change):
 
 ---
 
+## Active exploration: `check_simpsons_hypothesis.py`
+
+Standalone Monte-Carlo script testing the hypothesis `corr(κ,pR) ≈ 1/√(1+CV_kt²/CV_pR²)` under various noise schemes for `a`/`kt` and `pR`/`fR` (i.i.d., OU, real-ODE, kt-multiplicative-OU — see the `sample_*` functions). Reuses `_kt`, `_kappa`, `dAdt`, `get_initial_values` from `prot_single_cell_sim.py`.
+
+Gotcha: `a`'s dynamics are stiff near `a≈AT` (local relaxation rate can exceed 1000, in a regime the model sits in by default) — an explicit Euler step with `dt` too large relative to that rate produces numerical blow-up/oscillation that's easy to mistake for a real physics result. Prefer small `dt` (~1e-3 or smaller) for any sampler that integrates the real `dAdt`.
+
+---
+
 ## Other modules (reference only)
 
 **`prot_single_cell_sim.py`** — original deterministic/noisy ODE model; source of default parameter values used in `interactive_app.py`.  

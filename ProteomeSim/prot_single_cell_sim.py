@@ -23,8 +23,20 @@ f_prime = lambda a: -2*a/AN**2/(1 + (a/AN)**2)**2
 g = lambda a: (a/AT)**2/(1 + (a/AT)**2)
 g_prime = lambda a: 2*a/AT**2/(1 + (a/AT)**2)**2
 
-_f_R = lambda a: (-f_prime(a)*g(a)*pR_max + f(a)*g_prime(a)*pR_min)/(-f_prime(a)*g(a) + f(a)*g_prime(a))
-_f_X = lambda a: alpha*(pR_max - _f_R(a)) + beta
+def _f_R(a, pR_max=None):
+    # pR_max param shadows the module global of the same name, so the default
+    # must be fetched via globals() explicitly -- lets callers pass a per-cell/
+    # time-varying pR_max (e.g. a dynamic fU(t)) without mutating the global.
+    if pR_max is None:
+        pR_max = globals()['pR_max']
+    return (-f_prime(a)*g(a)*pR_max + f(a)*g_prime(a)*pR_min)/(-f_prime(a)*g(a) + f(a)*g_prime(a))
+
+
+def _f_X(a, pR_max=None):
+    if pR_max is None:
+        pR_max = globals()['pR_max']
+    return alpha*(pR_max - _f_R(a, pR_max)) + beta
+
 
 _kn0 = lambda c: kn_high if c else kn_low
 _kn = lambda c, a: _kn0(c)*f(a)
@@ -42,7 +54,9 @@ def dpX_dt(pR, pX, a):
     return _Jt(a, pR)*(_f_X(a) - pX) - (mu_X - mu_ns)*pX
 
 
-def dAdt(pR, pX, a, c):
+def dAdt(pR, pX, a, c, pR_max=None):
+    if pR_max is None:
+        pR_max = globals()['pR_max']
     return _kn(c, a)*(pR_max - pR) - _kt(a)*(pR - pR_min) + mu_ns
     # return _kn(c, a) * (pR_max + beta - pR-pX) - _kt(a) * (pR - pR_min) + mu_ns
 
@@ -210,10 +224,14 @@ def simulate_and_plot_simpsons_paradox():
 
     labels = [f"$f_U$={x}" for x in fUs] + ["Population line"]
     plt.legend(labels)
+    out_path = "../out/Simpsons paradox dynamic fU/static_fU"
+    plt.savefig(out_path)
     plt.show()
 
 
 def main():
+    simulate_and_plot_simpsons_paradox()
+
     df_low = simulate_with_noise([0, 0, 0, 0], nutrition_func=lambda t: False)
     df_high = simulate_with_noise([0, 0, 0, 0], nutrition_func=lambda t: True)
     pR_low, kappa_low = df_low["pR"], df_low["Kappa"]

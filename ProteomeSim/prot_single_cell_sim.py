@@ -1,3 +1,9 @@
+""" Proteome dynamics following
+'Dynamic proteome trade-offs regulate bacterial cell
+size and growth in fluctuating nutrient'
+By Kratz & Banerjee.
+environments"""
+
 import numpy as np
 import pandas as pd
 from matplotlib import pyplot as plt

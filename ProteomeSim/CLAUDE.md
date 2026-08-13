@@ -86,6 +86,8 @@ Standalone Monte-Carlo script testing the hypothesis `corr(κ,pR) ≈ 1/√(1+CV
 
 Gotcha: `a`'s dynamics are stiff near `a≈AT` (local relaxation rate can exceed 1000, in a regime the model sits in by default) — an explicit Euler step with `dt` too large relative to that rate produces numerical blow-up/oscillation that's easy to mistake for a real physics result. Prefer small `dt` (~1e-3 or smaller) for any sampler that integrates the real `dAdt`.
 
+Rows are organized as a lettered registry `ROWS` (A-G, each a distinct pR/fR × a/kt sampling combination — see the module docstring/comments for the mapping). Run `python check_simpsons_hypothesis.py` (or call `generate_all_row_plots()`) to regenerate all 7 rows' plots at once, saved to `../out/pR-growth rate CV hypothesis/row_<letter>_<label>.png`. No more manual toggling of which row to run.
+
 ---
 
 ## Other modules (reference only)

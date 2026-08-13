@@ -80,13 +80,21 @@ Visualisation controls (no re-simulation on change):
 
 ---
 
-## Active exploration: `check_simpsons_hypothesis.py`
+## Active exploration: `check_CV_hypothesis.py`
 
 Standalone Monte-Carlo script testing the hypothesis `corr(κ,pR) ≈ 1/√(1+CV_kt²/CV_pR²)` under various noise schemes for `a`/`kt` and `pR`/`fR` (i.i.d., OU, real-ODE, kt-multiplicative-OU — see the `sample_*` functions). Reuses `_kt`, `_kappa`, `dAdt`, `get_initial_values` from `prot_single_cell_sim.py`.
 
 Gotcha: `a`'s dynamics are stiff near `a≈AT` (local relaxation rate can exceed 1000, in a regime the model sits in by default) — an explicit Euler step with `dt` too large relative to that rate produces numerical blow-up/oscillation that's easy to mistake for a real physics result. Prefer small `dt` (~1e-3 or smaller) for any sampler that integrates the real `dAdt`.
 
-Rows are organized as a lettered registry `ROWS` (A-G, each a distinct pR/fR × a/kt sampling combination — see the module docstring/comments for the mapping). Run `python check_simpsons_hypothesis.py` (or call `generate_all_row_plots()`) to regenerate all 7 rows' plots at once, saved to `../out/pR-growth rate CV hypothesis/row_<letter>_<label>.png`. No more manual toggling of which row to run.
+Rows are organized as a lettered registry `ROWS` (A-G, each a distinct pR/fR × a/kt sampling combination — see the module docstring/comments for the mapping). Run `python check_CV_hypothesis.py` (or call `generate_all_row_plots()`) to regenerate all 7 rows' plots at once, saved to `../out/pR-growth rate CV hypothesis/row_<letter>_<label>.png`. No more manual toggling of which row to run.
+
+---
+
+## Active exploration: `simpsons_dynamic_fU.py`
+
+Alternative flagellar-paradox model, following up on `simulate_and_plot_simpsons_paradox` in `prot_single_cell_sim.py` (fixed-`fU` model: negative population-level correlation, positive single-cell correlation between flagellar gene activity and growth rate — matches the real experiment). This script asks the reverse question: is there a variant giving negative correlation even at the single-cell level? Answer so far: yes, if `fU` itself fluctuates per cell (OU process around each strain's mean `fU0`) rather than being held fixed, since `pR_max(t) = pR_max0 - fU(t)` then drives both the flagellar signal and growth rate through the same underlying trade-off. Confirmed at slow `tau_fU` (within-strain corr ≈ -1 for every strain).
+
+Gotcha: sweeping `tau_fU` faster (fast `fU` fluctuations) triggers the `a≈AT` stiffness issue documented above much more readily, since fast `pR_max(t)` swings force rapid changes in `a`'s dynamics. This produces a spurious subpopulation of anomalously high-`kappa` cells and a fake sign flip in the correlation — confirmed via an exact fixed-point scan (the deterministic system has only one equilibrium per `pR_max`, up to the `a -> -a` mirror symmetry built into the Hill functions, so there's a hard ceiling on achievable `kappa`) that this is an explicit-Euler artifact, not real bistability. Needs a better integrator for `a` (semi-implicit/exponential step, matching the exact OU step already used for the noise processes) before the fast-`tau_fU` regime can be trusted.
 
 ---
 

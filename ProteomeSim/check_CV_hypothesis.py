@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from matplotlib import pyplot as plt
 
-from prot_single_cell_sim import _kt, _kn, _kappa, get_initial_values, pR_min,pR_max, dAdt
+from prot_single_cell_sim import _kt, _kn, _kappa, get_initial_values, pR_min,pR_max, a_step_implicit
 
 
 def _ou_step(x_prev, x_mean, tau, sigma, dt, noise):
@@ -67,7 +67,8 @@ def sample_a_noisy_dynamic_pR_ou(a_mean, pR_mean, sigma_a, sigma_pR,
     a[0], pR[0] = a_mean, pR_mean
 
     for t in range(N_samples - 1):
-        a[t + 1] = a[t] + dt*dAdt(pR[t], 0, a[t], False) + np.sqrt(dt)*sigma_a*noise_a[t]
+        a_noisy = max(a[t] + np.sqrt(dt)*sigma_a*noise_a[t], 0.0)  # explicit noise kick, clipped before the implicit relaxation
+        a[t + 1] = a_step_implicit(pR[t], a_noisy, False, dt)
         pR[t + 1] = _ou_step(pR[t], pR_mean, tau_R, sigma_pR, dt, noise_pR[t])
 
     return a, pR
@@ -104,7 +105,8 @@ def sample_a_noisy_dynamic_pR_relaxing_to_noisy_fR(a_mean, fR_mean, sigma_a, sig
     a[0], pR[0], fR[0] = a_mean, fR_mean, fR_mean
 
     for t in range(N_samples - 1):
-        a[t + 1] = a[t] + dt*dAdt(pR[t], 0, a[t], False) + np.sqrt(dt)*sigma_a*noise_a[t]
+        a_noisy = max(a[t] + np.sqrt(dt)*sigma_a*noise_a[t], 0.0)  # explicit noise kick, clipped before the implicit relaxation
+        a[t + 1] = a_step_implicit(pR[t], a_noisy, False, dt)
         pR[t + 1] = pR[t] + _kappa(a[t], pR[t])*(fR[t] - pR[t])*dt
         fR[t + 1] = _ou_step(fR[t], fR_mean, tau_R, sigma_fR, dt, noise_fR[t])
 

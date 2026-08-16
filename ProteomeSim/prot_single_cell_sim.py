@@ -23,8 +23,20 @@ f_prime = lambda a: -2*a/AN**2/(1 + (a/AN)**2)**2
 g = lambda a: (a/AT)**2/(1 + (a/AT)**2)
 g_prime = lambda a: 2*a/AT**2/(1 + (a/AT)**2)**2
 
-_f_R = lambda a: (-f_prime(a)*g(a)*pR_max + f(a)*g_prime(a)*pR_min)/(-f_prime(a)*g(a) + f(a)*g_prime(a))
-_f_X = lambda a: alpha*(pR_max - _f_R(a)) + beta
+def _f_R(a, pR_max=None):
+    # pR_max param shadows the module global of the same name, so the default
+    # must be fetched via globals() explicitly -- lets callers pass a per-cell/
+    # time-varying pR_max (e.g. a dynamic fU(t)) without mutating the global.
+    if pR_max is None:
+        pR_max = globals()['pR_max']
+    return (-f_prime(a)*g(a)*pR_max + f(a)*g_prime(a)*pR_min)/(-f_prime(a)*g(a) + f(a)*g_prime(a))
+
+
+def _f_X(a, pR_max=None):
+    if pR_max is None:
+        pR_max = globals()['pR_max']
+    return alpha*(pR_max - _f_R(a, pR_max)) + beta
+
 
 _kn0 = lambda c: kn_high if c else kn_low
 _kn = lambda c, a: _kn0(c)*f(a)
@@ -32,6 +44,29 @@ _kt = lambda a: kt0*g(a)
 
 _Jt = lambda a, pR: _kt(a)*(pR - pR_min)
 _kappa = lambda a, pR: _Jt(a, pR) - mu_ns
+
+
+def a_step_implicit(pR, a, c, dt, pR_max=None, n_iters=10):
+    """Backward (implicit) Euler step for a: solves x = a + dt*dAdt(x) for the new
+    a via bisection, instead of using dAdt at the start (forward Euler) or a
+    start-point linearization (exponential Euler -- both let a overshoot past 0
+    into the mirror-unstable a<0 branch under fast pR_max(t) forcing; see
+    CLAUDE.md gotcha). For a>0 and pR in [pR_min, pR_max] (an invariant of the
+    dynamics), dAdt(x) is strictly decreasing in x, so G(x) = x - a - dt*dAdt(x)
+    is strictly increasing and has a unique root, provably bracketed in (0, U)
+    with U = a + dt*dAdt(0): G(0) = -a - dt*dAdt(0) < 0 since dAdt(0) =
+    kn0*(pR_max-pR) > 0, and G(U) = dt*(dAdt(0)-dAdt(U)) > 0 since dAdt is
+    largest at 0. Bisection therefore can never overshoot past a=0."""
+    if pR_max is None:
+        pR_max = globals()['pR_max']
+    lo = np.zeros_like(a)
+    hi = a + dt*dAdt(pR, 0, lo, c, pR_max=pR_max)
+    for _ in range(n_iters):
+        mid = 0.5*(lo + hi)
+        below = mid - a - dt*dAdt(pR, 0, mid, c, pR_max=pR_max) < 0
+        lo = np.where(below, mid, lo)
+        hi = np.where(below, hi, mid)
+    return 0.5*(lo + hi)
 
 
 def dpR_dt(pR, a):
@@ -42,7 +77,9 @@ def dpX_dt(pR, pX, a):
     return _Jt(a, pR)*(_f_X(a) - pX) - (mu_X - mu_ns)*pX
 
 
-def dAdt(pR, pX, a, c):
+def dAdt(pR, pX, a, c, pR_max=None):
+    if pR_max is None:
+        pR_max = globals()['pR_max']
     return _kn(c, a)*(pR_max - pR) - _kt(a)*(pR - pR_min) + mu_ns
     # return _kn(c, a) * (pR_max + beta - pR-pX) - _kt(a) * (pR - pR_min) + mu_ns
 
@@ -210,10 +247,14 @@ def simulate_and_plot_simpsons_paradox():
 
     labels = [f"$f_U$={x}" for x in fUs] + ["Population line"]
     plt.legend(labels)
+    out_path = "../out/Simpsons paradox dynamic fU/static_fU"
+    plt.savefig(out_path)
     plt.show()
 
 
 def main():
+    simulate_and_plot_simpsons_paradox()
+
     df_low = simulate_with_noise([0, 0, 0, 0], nutrition_func=lambda t: False)
     df_high = simulate_with_noise([0, 0, 0, 0], nutrition_func=lambda t: True)
     pR_low, kappa_low = df_low["pR"], df_low["Kappa"]

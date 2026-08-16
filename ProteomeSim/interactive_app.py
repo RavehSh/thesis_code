@@ -51,6 +51,33 @@ _NOISE_MAX = {
 
 # ── Model ──────────────────────────────────────────────────────────────────────
 
+def _a_step_implicit(a_start, pR, kn_e, AN_e, kt_e, AT_e, pRmax_e, pRmin_e, dt, n_iters=10):
+    """Backward (implicit) Euler step for the stiff nutrient variable a: solves
+    x = a_start + dt*F(x) for the new a via bracketed bisection, instead of
+    forward-Euler stepping the deterministic drift F (which is locally very
+    stiff near a≈AT and overshoots past a=0 under noisy/fast-varying
+    parameters -- see the a≈AT gotcha in prot_single_cell_sim.py/CLAUDE.md,
+    where the same instability was diagnosed and fixed as a_step_implicit).
+    a=0 is a provable entrance boundary whenever pRmax_e >= pR (the normal
+    case): F(0) = kn_e*(pRmax_e-pR) >= 0, so the bisection bracket (0, U)
+    with U = max(a_start + dt*F(0), 0) structurally forbids a from crossing
+    zero. a_start should already be clipped to >=0 (i.e. any additive noise
+    on a applied before calling this, not inside it)."""
+    def F(x):
+        f_x = 1.0/(1.0 + (x/AN_e)**2)
+        g_x = (x/AT_e)**2/(1.0 + (x/AT_e)**2)
+        return kn_e*f_x*(pRmax_e - pR) - kt_e*g_x*(pR - pRmin_e)
+
+    lo = np.zeros_like(a_start)
+    hi = np.maximum(a_start + dt*F(lo), 0.0)
+    for _ in range(n_iters):
+        mid = 0.5*(lo + hi)
+        below = mid - a_start - dt*F(mid) < 0
+        lo = np.where(below, mid, lo)
+        hi = np.where(below, hi, mid)
+    return 0.5*(lo + hi)
+
+
 def _get_steady_state(params: dict, nutrition: bool) -> tuple:
     """Scalar steady-state solve for (a, pR). Falls back to (1e-5, 0.3)."""
     AN, AT = params["AN"], params["AT"]
@@ -144,16 +171,17 @@ def simulate_population(
         gp_a = 2*a/AT_e**2/(1.0 + (a/AT_e)**2)**2
 
         den = -fp_a*g_a + f_a*gp_a
-        fR = np.where(np.abs(den) > 1e-20,
-                      (-fp_a*g_a*pRmax_e + f_a*gp_a*pRmin_e)/den,
-                      0.3)
+        den_ok = np.abs(den) > 1e-20
+        safe_den = np.where(den_ok, den, 1.0)  # dummy value where guarded, to avoid a 0-division warning
+        fR = np.where(den_ok, (-fp_a*g_a*pRmax_e + f_a*gp_a*pRmin_e)/safe_den, 0.3)
         fR = fR + fR_offset
 
         kn = kn_e*f_a
         kt = kt_e*g_a
         Jt = kt*(pR - pRmin_e)
 
-        a = np.clip(a + (kn*(pRmax_e - pR) - kt*(pR - pRmin_e))*DT + s_a*r(), 1e-12, None)
+        a_noisy = np.clip(a + s_a*r(), 0.0, None)  # explicit noise kick, clipped before the implicit relaxation
+        a = _a_step_implicit(a_noisy, pR, kn_e, AN_e, kt_e, AT_e, pRmax_e, pRmin_e, DT)
         pR = np.clip(pR + Jt*(fR - pR)*DT + s_pR*pR*r(), pR_min, pR_max)
 
         if step >= burn_steps:

@@ -39,6 +39,8 @@ a(t+dt)  = a(t)  + [kn·f(a)·(pR_max - pR) - kt·g(a)·(pR - pR_min)]·dt + σ_
 pR(t+dt) = pR(t) + Jt·(fR - pR)·dt + σ_pR·pR·√dt·η   ← multiplicative noise
 ```
 
+`a`'s update is **implicit** (`_a_step_implicit`, bracketed bisection), not forward Euler: `a`'s deterministic drift is stiff near `a≈AT` (see `check_CV_hypothesis.py` gotcha below), and here every parameter (`AN`, `AT`, `kn`, `kt`, `pR_min`, `pR_max`) is redrawn i.i.d. every step, which forces the stiff region around constantly — forward Euler let `a` overshoot past 0 into the mirror-unstable `a<0` branch, collapsing `kappa` (∝ `g(a)`) to ~0 for affected cells whenever nutrient/`fR` noise was on. The additive noise `σ_a·√dt·η` is applied first (explicit, clipped to ≥0), then the deterministic relaxation is solved implicitly from that noisy starting point — same fix as `a_step_implicit` in `prot_single_cell_sim.py`, adapted for per-step-noisy parameters. Costs ~20-40x more per step than forward Euler (bisection needs ~10 drift evaluations to converge) — a few hundred ms to ~5s per `simulate_population` call depending on slider settings, still fine for `updatemode="mouseup"`.
+
 Hill functions: `f(a) = 1/(1+(a/AN)²)` (decreasing), `g(a) = (a/AT)²/(1+(a/AT)²)` (increasing).  
 `fR` — target ribosome fraction, computed analytically each step from Hill derivatives; receives a **quenched per-cell offset** (drawn once before the loop, no √dt scaling).
 

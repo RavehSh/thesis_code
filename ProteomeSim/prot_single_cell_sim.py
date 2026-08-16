@@ -46,6 +46,29 @@ _Jt = lambda a, pR: _kt(a)*(pR - pR_min)
 _kappa = lambda a, pR: _Jt(a, pR) - mu_ns
 
 
+def a_step_implicit(pR, a, c, dt, pR_max=None, n_iters=10):
+    """Backward (implicit) Euler step for a: solves x = a + dt*dAdt(x) for the new
+    a via bisection, instead of using dAdt at the start (forward Euler) or a
+    start-point linearization (exponential Euler -- both let a overshoot past 0
+    into the mirror-unstable a<0 branch under fast pR_max(t) forcing; see
+    CLAUDE.md gotcha). For a>0 and pR in [pR_min, pR_max] (an invariant of the
+    dynamics), dAdt(x) is strictly decreasing in x, so G(x) = x - a - dt*dAdt(x)
+    is strictly increasing and has a unique root, provably bracketed in (0, U)
+    with U = a + dt*dAdt(0): G(0) = -a - dt*dAdt(0) < 0 since dAdt(0) =
+    kn0*(pR_max-pR) > 0, and G(U) = dt*(dAdt(0)-dAdt(U)) > 0 since dAdt is
+    largest at 0. Bisection therefore can never overshoot past a=0."""
+    if pR_max is None:
+        pR_max = globals()['pR_max']
+    lo = np.zeros_like(a)
+    hi = a + dt*dAdt(pR, 0, lo, c, pR_max=pR_max)
+    for _ in range(n_iters):
+        mid = 0.5*(lo + hi)
+        below = mid - a - dt*dAdt(pR, 0, mid, c, pR_max=pR_max) < 0
+        lo = np.where(below, mid, lo)
+        hi = np.where(below, hi, mid)
+    return 0.5*(lo + hi)
+
+
 def dpR_dt(pR, a):
     return _Jt(a, pR)*(_f_R(a) - pR)
 

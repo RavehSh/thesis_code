@@ -24,7 +24,7 @@ import numpy as np
 from matplotlib import pyplot as plt
 
 import prot_single_cell_sim as pscs
-from prot_single_cell_sim import _f_R, _kt, _Jt, _kappa, pR_min, dAdt, get_initial_values
+from prot_single_cell_sim import _f_R, _kt, _Jt, _kappa, pR_min, get_initial_values
 
 FUS = [0.005, 0.01, 0.037, 0.073, 0.108, 0.144]
 COLOURS = ["blue", "green", "cyan", "orange", "red", "purple"]
@@ -80,7 +80,7 @@ def simulate_population_dynamic_fU(fU0, n_cells=300, tau_fU=2.0, fU_cv=0.3,
         fU = np.clip(fU, 0.0, pR_max0 - pR_min - 0.05)  # keep pR_max(t) safely above pR_min
         pR_max_t = pR_max0 - fU
 
-        a = a + dt*dAdt(pR, 0, a, nutrition, pR_max=pR_max_t)
+        a = pscs.a_step_implicit(pR, a, nutrition, dt, pR_max=pR_max_t)
         pR = pR + dt*_Jt(a, pR)*(_f_R(a, pR_max=pR_max_t) - pR)
 
         if i >= burn_in_steps:
@@ -125,7 +125,7 @@ def measure_and_plot(n_cells=300, tau_fU=2.0, fU_cv=0.3, dt=1e-3, T=30.0,
             out_dir = Path(__file__).resolve().parent.parent / "out" / "Simpsons paradox dynamic fU"
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
-        fname = out_dir/f"dynamic_fU_tau{tau_fU}_cv{fU_cv}.png"
+        fname = out_dir/f"implicit_dynamic_fU_tau{tau_fU}_cv{fU_cv}.png"
         fig.savefig(fname, dpi=150)
         plt.close(fig)
         print(f"Saved to {fname}")

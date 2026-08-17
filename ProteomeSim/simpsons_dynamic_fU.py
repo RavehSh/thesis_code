@@ -93,18 +93,15 @@ def simulate_population_dynamic_fU(fU0, n_cells=300, tau_fU=2.0, fU_cv=0.3,
     return dict(fU=sum_fU/n_avg, kappa=sum_kappa/n_avg, A_U=sum_AU/n_avg)
 
 
-def measure_and_plot(n_cells=300, tau_fU=2.0, fU_cv=0.3, dt=1e-3, T=30.0,
-                      burn_in_frac=0.3, out_dir=None, save=True):
-    """For each strain (mean allocation fU0), simulates a population of cells with
-    dynamic per-cell fU(t) noise. Plots A_U vs kappa within-strain (coloured
-    clouds), with each strain's simulated mean marked by a large dot in the same
-    colour, and reports each strain's within-population correlation coefficient."""
+def _plot_AU_kappa_clouds(results_by_fU0, fU0_list, colours, title, fname, save=True, out_dir=None):
+    """Shared scatter-cloud plot: A_U vs kappa within-strain (coloured clouds), each
+    strain's simulated mean marked by a large dot, legend shows each strain's
+    within-population correlation coefficient. Used by measure_and_plot and
+    measure_and_plot_shared_budget."""
     fig, ax = plt.subplots(figsize=(8, 6))
 
-    for fU0, colour in zip(FUS, COLOURS):
-        result = simulate_population_dynamic_fU(fU0, n_cells=n_cells, tau_fU=tau_fU,
-                                                  fU_cv=fU_cv, dt=dt, T=T,
-                                                  burn_in_frac=burn_in_frac)
+    for fU0, colour in zip(fU0_list, colours):
+        result = results_by_fU0[fU0]
         cor = np.corrcoef(result["A_U"], result["kappa"])[0, 1]
         print(f"fU0={fU0}: within-strain corr(A_U, kappa) = {cor:.3f}")
 
@@ -115,8 +112,7 @@ def measure_and_plot(n_cells=300, tau_fU=2.0, fU_cv=0.3, dt=1e-3, T=30.0,
 
     ax.set_xlabel("Gene activity $A_U$")
     ax.set_ylabel(r"growth rate $\kappa$")
-    ax.set_title(f"Dynamic $f_U$: within-strain vs. population-level $A_U$-$\\kappa$ relation\n"
-                 rf"($\tau_{{fU}}$={tau_fU}, CV($f_U$)={fU_cv}); large dots = simulated population means")
+    ax.set_title(title)
     ax.legend(fontsize=8)
     plt.tight_layout()
 
@@ -125,12 +121,95 @@ def measure_and_plot(n_cells=300, tau_fU=2.0, fU_cv=0.3, dt=1e-3, T=30.0,
             out_dir = Path(__file__).resolve().parent.parent / "out" / "Simpsons paradox dynamic fU"
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
-        fname = out_dir/f"implicit_dynamic_fU_tau{tau_fU}_cv{fU_cv}.png"
-        fig.savefig(fname, dpi=150)
+        path = out_dir/fname
+        fig.savefig(path, dpi=150)
         plt.close(fig)
-        print(f"Saved to {fname}")
+        print(f"Saved to {path}")
     else:
         plt.show()
+
+
+def measure_and_plot(n_cells=300, tau_fU=2.0, fU_cv=0.3, dt=1e-3, T=30.0,
+                      burn_in_frac=0.3, out_dir=None, save=True):
+    """For each strain (mean allocation fU0), simulates a population of cells with
+    dynamic per-cell fU(t) noise. Plots A_U vs kappa within-strain (coloured
+    clouds), with each strain's simulated mean marked by a large dot in the same
+    colour, and reports each strain's within-population correlation coefficient."""
+    results = {
+        fU0: simulate_population_dynamic_fU(fU0, n_cells=n_cells, tau_fU=tau_fU,
+                                              fU_cv=fU_cv, dt=dt, T=T,
+                                              burn_in_frac=burn_in_frac)
+        for fU0 in FUS
+    }
+    title = (f"Dynamic $f_U$: within-strain vs. population-level $A_U$-$\\kappa$ relation\n"
+             rf"($\tau_{{fU}}$={tau_fU}, CV($f_U$)={fU_cv}); large dots = simulated population means")
+    _plot_AU_kappa_clouds(results, FUS, COLOURS, title,
+                           f"implicit_dynamic_fU_tau{tau_fU}_cv{fU_cv}.png", save, out_dir)
+
+
+def simulate_population_shared_budget(fU0, n_cells=300, tau_fR=2.0, fR_cv=0.3,
+                                       dt=1e-3, T=30.0, burn_in_frac=0.3, nutrition=False):
+    """
+    Idea 2 (shared fU+fR budget): keeps pR_max_strain = pR_max0 - fU0 fixed per
+    strain (unlike simulate_population_dynamic_fU's fluctuating ceiling). Instead,
+    fR(t) -- the target pR relaxes toward -- does an exact OU walk around the
+    strain's analytic steady-state fR0, with fU(t) = fU0 + fR0 - fR(t) slaved
+    every step to conserve fU(t)+fR(t) ~= fU0+fR0 (clipped so slaved fU(t) never
+    goes negative).
+
+    Returns per-cell, time-averaged (post-burn-in) arrays: fU, kappa, A_U.
+    """
+    pR_max0 = pscs.pR_max
+    pR_max_strain = pR_max0 - fU0
+
+    a0, fR0 = strain_steady_state(fU0, nutrition=nutrition)  # pR0 at the fixed point == fR0
+    sigma_fR = fR_cv*fR0
+
+    n_steps = int(T/dt)
+    burn_in_steps = int(n_steps*burn_in_frac)
+
+    fR = np.full(n_cells, fR0)
+    a = np.full(n_cells, a0)
+    pR = np.full(n_cells, fR0)
+
+    sum_kappa = np.zeros(n_cells)
+    sum_AU = np.zeros(n_cells)
+    sum_fU = np.zeros(n_cells)
+    n_avg = 0
+
+    for i in range(n_steps):
+        fR = _ou_step(fR, fR0, tau_fR, sigma_fR, dt, np.random.randn(n_cells))
+        fR = np.clip(fR, pR_min + 0.01, pR_max_strain - 0.01)
+        fU = np.clip(fU0 + fR0 - fR, 0.0, None)
+
+        a = pscs.a_step_implicit(pR, a, nutrition, dt, pR_max=pR_max_strain)
+        pR = pR + dt*_Jt(a, pR)*(fR - pR)
+
+        if i >= burn_in_steps:
+            kappa = _kappa(a, pR)
+            sum_kappa += kappa
+            sum_AU += fU*kappa
+            sum_fU += fU
+            n_avg += 1
+
+    return dict(fU=sum_fU/n_avg, kappa=sum_kappa/n_avg, A_U=sum_AU/n_avg)
+
+
+def measure_and_plot_shared_budget(n_cells=300, tau_fR=2.0, fR_cv=0.3, dt=1e-3, T=30.0,
+                                    burn_in_frac=0.3, out_dir=None, save=True):
+    """Shared-budget variant of measure_and_plot: for each strain, simulates a
+    population with dynamic fR(t) noise (fU(t) slaved to conserve the fU+fR
+    budget) and plots A_U vs kappa within-strain."""
+    results = {
+        fU0: simulate_population_shared_budget(fU0, n_cells=n_cells, tau_fR=tau_fR,
+                                                fR_cv=fR_cv, dt=dt, T=T,
+                                                burn_in_frac=burn_in_frac)
+        for fU0 in FUS
+    }
+    title = (f"Shared budget: within-strain vs. population-level $A_U$-$\\kappa$ relation\n"
+             rf"($\tau_{{fR}}$={tau_fR}, CV($f_R$)={fR_cv}); large dots = simulated population means")
+    _plot_AU_kappa_clouds(results, FUS, COLOURS, title,
+                           f"shared_budget_tau{tau_fR}_cv{fR_cv}.png", save, out_dir)
 
 
 def sweep_tau_fU(tau_fU_values=None, fU0_list=None, n_cells=200, fU_cv=0.3,
@@ -184,6 +263,156 @@ def sweep_tau_fU(tau_fU_values=None, fU0_list=None, n_cells=200, fU_cv=0.3,
         plt.show()
 
     return dict(tau_fU=tau_fU_values, correlations=correlations)
+
+
+def _onset_tau_fU(tau_fU_values, corrs):
+    """Interpolates (in log(tau_fU)) the tau_fU at which |corr| first drops to the
+    midpoint between its slow-tau_fU value and its fastest-tau_fU (minimum) value,
+    scanning from slow to fast. Returns None if no such crossing occurs (e.g. the
+    curve stays flat, as for the low-fU0 strains)."""
+    corrs = np.asarray(corrs)
+    abs_corrs = np.abs(corrs)
+    r_slow = abs_corrs[-1]  # tau_fU_values is ascending -> last entry is slowest
+    r_fast = abs_corrs.min()
+    threshold = 0.5*(r_slow + r_fast)
+    if r_slow - r_fast < 1e-6:
+        return None
+
+    log_tau = np.log(tau_fU_values)
+    # scan from slow to fast (descending tau_fU) for the first crossing below threshold
+    for i in range(len(abs_corrs) - 1, 0, -1):
+        hi_val, lo_val = abs_corrs[i], abs_corrs[i - 1]
+        if hi_val >= threshold > lo_val:
+            frac = (hi_val - threshold)/(hi_val - lo_val)
+            return float(np.exp(log_tau[i] + frac*(log_tau[i - 1] - log_tau[i])))
+    return None
+
+
+def _compute_pR_lag_data(sweep_result=None, fU0_list=None, tau_fU_values=None,
+                          n_cells=200, dt=1e-3, T=20.0, burn_in_frac=0.3):
+    """Runs (or reuses) the tau_fU sweep and computes each strain's tau_pR = 1/Jt*
+    (pR's intrinsic relaxation timescale at its deterministic steady state) and
+    the half-saturation onset tau_fU from the sweep curve. Shared data step for
+    verify_pR_lag_hypothesis and plot_onset_vs_tau_pR."""
+    if fU0_list is None:
+        fU0_list = FUS
+    if tau_fU_values is None:
+        tau_fU_values = np.geomspace(0.02, 3.0, 10)
+
+    if sweep_result is None:
+        sweep_result = sweep_tau_fU(tau_fU_values=tau_fU_values, fU0_list=fU0_list,
+                                     n_cells=n_cells, dt=dt, T=T,
+                                     burn_in_frac=burn_in_frac, save=False)
+    tau_fU_values = sweep_result["tau_fU"]
+    correlations = sweep_result["correlations"]
+
+    tau_pR = {}
+    onset_tau_fU = {}
+    for fU0 in fU0_list:
+        a_star, pR_star = strain_steady_state(fU0)
+        tau_pR[fU0] = 1.0/_Jt(a_star, pR_star)
+        onset_tau_fU[fU0] = _onset_tau_fU(tau_fU_values, correlations[fU0])
+
+    return dict(fU0_list=fU0_list, tau_fU_values=tau_fU_values, correlations=correlations,
+                tau_pR=tau_pR, onset_tau_fU=onset_tau_fU, sweep_result=sweep_result)
+
+
+def verify_pR_lag_hypothesis(sweep_result=None, fU0_list=None, tau_fU_values=None,
+                              n_cells=200, dt=1e-3, T=20.0, burn_in_frac=0.3,
+                              out_dir=None, save=True):
+    """Tests the hypothesis (see CLAUDE.md) that the within-strain corr(A_U, kappa)
+    weakening seen in sweep_tau_fU sets in once tau_fU drops below pR's own
+    intrinsic relaxation timescale tau_pR = 1/Jt* at the strain's deterministic
+    steady state. Plots the sweep_tau_fU curves with a vertical dashed line per
+    strain at tau_pR, and prints/returns a comparison table."""
+    data = _compute_pR_lag_data(sweep_result=sweep_result, fU0_list=fU0_list,
+                                 tau_fU_values=tau_fU_values, n_cells=n_cells, dt=dt, T=T,
+                                 burn_in_frac=burn_in_frac)
+    fU0_list, tau_fU_values, correlations = data["fU0_list"], data["tau_fU_values"], data["correlations"]
+    tau_pR, onset_tau_fU = data["tau_pR"], data["onset_tau_fU"]
+
+    print(f"{'fU0':>6}  {'tau_pR':>10}  {'onset_tau_fU':>13}  {'ratio':>8}")
+    for fU0 in fU0_list:
+        onset = onset_tau_fU[fU0]
+        if onset is None:
+            print(f"{fU0:>6}  {tau_pR[fU0]:>10.4f}  {'none':>13}  {'--':>8}")
+        else:
+            ratio = onset/tau_pR[fU0]
+            print(f"{fU0:>6}  {tau_pR[fU0]:>10.4f}  {onset:>13.4f}  {ratio:>8.2f}")
+
+    fig, ax = plt.subplots(figsize=(8, 6))
+    for fU0, colour in zip(fU0_list, COLOURS):
+        ax.plot(tau_fU_values, correlations[fU0], 'o-', color=colour, label=f"$f_U$={fU0}")
+        ax.axvline(tau_pR[fU0], color=colour, linestyle='--', linewidth=1, alpha=0.7)
+
+    ax.set_xscale('log')
+    ax.set_xlabel(r"$\tau_{fU}$")
+    ax.set_ylabel("within-strain corr($A_U$, $\\kappa$)")
+    ax.set_title("pR-lag hypothesis check: correlation vs. $\\tau_{fU}$\n"
+                 "(dashed vertical lines = strain's $\\tau_{pR}=1/J_t^*$)")
+    ax.axhline(0, color='grey', linewidth=0.8, zorder=0)
+    ax.legend(fontsize=8)
+    plt.tight_layout()
+
+    if save:
+        if out_dir is None:
+            out_dir = Path(__file__).resolve().parent.parent / "out" / "Simpsons paradox dynamic fU"
+        out_dir = Path(out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        fname = out_dir/"pR_lag_verification.png"
+        fig.savefig(fname, dpi=150)
+        plt.close(fig)
+        print(f"Saved to {fname}")
+    else:
+        plt.show()
+
+    return data
+
+
+def plot_onset_vs_tau_pR(data=None, sweep_result=None, fU0_list=None, tau_fU_values=None,
+                          n_cells=200, dt=1e-3, T=20.0, burn_in_frac=0.3,
+                          out_dir=None, save=True):
+    """Companion to verify_pR_lag_hypothesis: instead of marking only tau_pR, marks
+    both tau_pR (dashed) and the half-saturation onset tau_fU (dotted) per strain
+    on the correlation-vs-tau_fU curves, so the two timescales can be compared
+    directly. Saved separately as pR_lag_onset_comparison.png (doesn't overwrite
+    verify_pR_lag_hypothesis's pR_lag_verification.png)."""
+    if data is None:
+        data = _compute_pR_lag_data(sweep_result=sweep_result, fU0_list=fU0_list,
+                                     tau_fU_values=tau_fU_values, n_cells=n_cells, dt=dt, T=T,
+                                     burn_in_frac=burn_in_frac)
+    fU0_list, tau_fU_values, correlations = data["fU0_list"], data["tau_fU_values"], data["correlations"]
+    tau_pR, onset_tau_fU = data["tau_pR"], data["onset_tau_fU"]
+
+    fig, ax = plt.subplots(figsize=(8, 6))
+    for fU0, colour in zip(fU0_list, COLOURS):
+        ax.plot(tau_fU_values, correlations[fU0], 'o-', color=colour, label=f"$f_U$={fU0}")
+        ax.axvline(tau_pR[fU0], color=colour, linestyle='--', linewidth=1, alpha=0.7)
+        if onset_tau_fU[fU0] is not None:
+            ax.axvline(onset_tau_fU[fU0], color=colour, linestyle=':', linewidth=1.5, alpha=0.9)
+
+    ax.set_xscale('log')
+    ax.set_xlabel(r"$\tau_{fU}$")
+    ax.set_ylabel("within-strain corr($A_U$, $\\kappa$)")
+    ax.set_title("Half-saturation $\\tau_{fU}$ vs. $\\tau_{pR}$ per strain\n"
+                 "(dashed = $\\tau_{pR}=1/J_t^*$, dotted = half-saturation onset $\\tau_{fU}$)")
+    ax.axhline(0, color='grey', linewidth=0.8, zorder=0)
+    ax.legend(fontsize=8)
+    plt.tight_layout()
+
+    if save:
+        if out_dir is None:
+            out_dir = Path(__file__).resolve().parent.parent / "out" / "Simpsons paradox dynamic fU"
+        out_dir = Path(out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        fname = out_dir/"pR_lag_onset_comparison.png"
+        fig.savefig(fname, dpi=150)
+        plt.close(fig)
+        print(f"Saved to {fname}")
+    else:
+        plt.show()
+
+    return data
 
 
 def main():

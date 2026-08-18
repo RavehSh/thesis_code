@@ -48,13 +48,20 @@ def strain_steady_state(fU0, nutrition=False):
     return a0, pR0
 
 
-def simulate_population_dynamic_fU(fU0, n_cells=300, tau_fU=2.0, fU_cv=0.3,
+def simulate_population_dynamic_fU(fU0, n_cells=300, tau_fU=2.0, fU_cv=0.3, sigma_a=0.0,
                                     dt=1e-3, T=30.0, burn_in_frac=0.3, nutrition=False):
     """
     Vectorised Euler-Maruyama simulation of n_cells independent cells within one
     strain (mean allocation fU0). fU fluctuates per cell as an exact OU process
     around fU0; pR_max(t) = pR_max0 - fU(t) is therefore a per-cell, time-varying
     quantity fed straight into _f_R/dAdt (the module global pR_max is untouched).
+
+    sigma_a=0.0 (default) reproduces idea 1 exactly. sigma_a>0 adds idea 3's second,
+    fU-independent noise channel directly on a: an explicit noise kick (clipped >=0)
+    is applied before the implicit relax, same noisy-then-implicit-relax pattern as
+    interactive_app.py's sigma_a and check_CV_hypothesis.py's Row C -- no new numerical
+    risk since a_step_implicit's bracket proof doesn't care how the starting point was
+    produced, only that it's >=0.
 
     Returns per-cell, time-averaged (post-burn-in) arrays: fU, kappa, A_U.
     """
@@ -80,7 +87,8 @@ def simulate_population_dynamic_fU(fU0, n_cells=300, tau_fU=2.0, fU_cv=0.3,
         fU = np.clip(fU, 0.0, pR_max0 - pR_min - 0.05)  # keep pR_max(t) safely above pR_min
         pR_max_t = pR_max0 - fU
 
-        a = pscs.a_step_implicit(pR, a, nutrition, dt, pR_max=pR_max_t)
+        a_noisy = np.clip(a + np.sqrt(dt)*sigma_a*np.random.randn(n_cells), 0.0, None)
+        a = pscs.a_step_implicit(pR, a_noisy, nutrition, dt, pR_max=pR_max_t)
         pR = pR + dt*_Jt(a, pR)*(_f_R(a, pR_max=pR_max_t) - pR)
 
         if i >= burn_in_steps:
@@ -265,6 +273,66 @@ def sweep_tau_fU(tau_fU_values=None, fU0_list=None, n_cells=200, fU_cv=0.3,
         plt.show()
 
     return dict(tau_fU=tau_fU_values, correlations=correlations)
+
+
+def sweep_mixed_noise(sigma_a_values=None, fU0_list=None, tau_fU=0.3, fU_cv=0.3,
+                       n_cells=200, dt=1e-3, T=20.0, burn_in_frac=0.3, out_dir=None, save=True,
+                       fname="mixed_noise_sweep.png"):
+    """
+    Idea 3: sweeps sigma_a (strength of the independent, fU-decoupled noise on a) at fixed
+    tau_fU (default 0.3, where idea 1's within-strain corr(A_U, kappa) is strongly negative
+    -- see sweep_tau_fU), for each strain in fU0_list. Plots correlation vs. sigma_a per
+    strain to see how much independent a-noise it takes to weaken or break idea 1's
+    negative correlation.
+
+    Default sigma_a_values is scaled off the steady-state a* of fU0_list's first strain
+    (a* is ~fU0-independent -- see CLAUDE.md) so the swept range sits in physically
+    meaningful units rather than an arbitrary guess.
+
+    Returns dict(sigma_a=sigma_a_values, correlations={fU0: [corr per sigma_a]}).
+    """
+    if fU0_list is None:
+        fU0_list = FUS
+    if sigma_a_values is None:
+        a_ref, _ = strain_steady_state(fU0_list[0])
+        sigma_a_values = a_ref*np.array([0.0, 0.05, 0.1, 0.2, 0.3, 0.5])
+
+    correlations = {fU0: [] for fU0 in fU0_list}
+
+    for sigma_a in sigma_a_values:
+        for fU0 in fU0_list:
+            result = simulate_population_dynamic_fU(fU0, n_cells=n_cells, tau_fU=tau_fU,
+                                                      fU_cv=fU_cv, sigma_a=sigma_a,
+                                                      dt=dt, T=T, burn_in_frac=burn_in_frac)
+            cor = np.corrcoef(result["A_U"], result["kappa"])[0, 1]
+            correlations[fU0].append(cor)
+            print(f"sigma_a={sigma_a:.2e}, fU0={fU0}: within-strain corr(A_U, kappa) = {cor:.3f}")
+
+    fig, ax = plt.subplots(figsize=(8, 6))
+    for fU0, colour in zip(fU0_list, COLOURS):
+        ax.plot(sigma_a_values, correlations[fU0], 'o-', color=colour, label=f"$f_U$={fU0}")
+
+    ax.set_xlabel(r"$\sigma_a$")
+    ax.set_ylabel("within-strain corr($A_U$, $\\kappa$)")
+    ax.set_title(f"Within-strain $A_U$-$\\kappa$ correlation vs. a-noise strength\n"
+                 rf"($\tau_{{fU}}$={tau_fU})")
+    ax.axhline(0, color='grey', linewidth=0.8, zorder=0)
+    ax.legend(fontsize=8)
+    plt.tight_layout()
+
+    if save:
+        if out_dir is None:
+            out_dir = Path(__file__).resolve().parent.parent / "out" / "Simpsons paradox dynamic fU"
+        out_dir = Path(out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        fpath = out_dir/fname
+        fig.savefig(fpath, dpi=150)
+        plt.close(fig)
+        print(f"Saved to {fpath}")
+    else:
+        plt.show()
+
+    return dict(sigma_a=sigma_a_values, correlations=correlations)
 
 
 def _onset_tau_fU(tau_fU_values, corrs):

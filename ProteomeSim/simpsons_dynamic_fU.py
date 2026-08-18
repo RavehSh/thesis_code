@@ -213,7 +213,8 @@ def measure_and_plot_shared_budget(n_cells=300, tau_fR=2.0, fR_cv=0.3, dt=1e-3, 
 
 
 def sweep_tau_fU(tau_fU_values=None, fU0_list=None, n_cells=200, fU_cv=0.3,
-                  dt=1e-3, T=20.0, burn_in_frac=0.3, out_dir=None, save=True):
+                  dt=1e-3, T=20.0, burn_in_frac=0.3, out_dir=None, save=True,
+                  fname="tau_fU_sweep.png"):
     """
     Sweeps tau_fU (fast to slow fU fluctuations) and, for each strain in
     fU0_list, measures the within-strain corr(A_U, kappa). Plots correlation
@@ -230,9 +231,10 @@ def sweep_tau_fU(tau_fU_values=None, fU0_list=None, n_cells=200, fU_cv=0.3,
     correlations = {fU0: [] for fU0 in fU0_list}
 
     for tau_fU in tau_fU_values:
+        dt_eff = min(dt, tau_fU/20)  # keep >=20 steps per correlation time as tau_fU gets fast
         for fU0 in fU0_list:
             result = simulate_population_dynamic_fU(fU0, n_cells=n_cells, tau_fU=tau_fU,
-                                                      fU_cv=fU_cv, dt=dt, T=T,
+                                                      fU_cv=fU_cv, dt=dt_eff, T=T,
                                                       burn_in_frac=burn_in_frac)
             cor = np.corrcoef(result["A_U"], result["kappa"])[0, 1]
             correlations[fU0].append(cor)
@@ -255,10 +257,10 @@ def sweep_tau_fU(tau_fU_values=None, fU0_list=None, n_cells=200, fU_cv=0.3,
             out_dir = Path(__file__).resolve().parent.parent / "out" / "Simpsons paradox dynamic fU"
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
-        fname = out_dir/"tau_fU_sweep.png"
-        fig.savefig(fname, dpi=150)
+        fpath = out_dir/fname
+        fig.savefig(fpath, dpi=150)
         plt.close(fig)
-        print(f"Saved to {fname}")
+        print(f"Saved to {fpath}")
     else:
         plt.show()
 

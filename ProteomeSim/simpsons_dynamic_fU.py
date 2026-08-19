@@ -49,7 +49,8 @@ def strain_steady_state(fU0, nutrition=False):
 
 
 def simulate_population_dynamic_fU(fU0, n_cells=300, tau_fU=2.0, fU_cv=0.3, sigma_a=0.0,
-                                    dt=1e-3, T=30.0, burn_in_frac=0.3, nutrition=False):
+                                    sigma_fR=0.0, dt=1e-3, T=30.0, burn_in_frac=0.3,
+                                    nutrition=False):
     """
     Vectorised Euler-Maruyama simulation of n_cells independent cells within one
     strain (mean allocation fU0). fU fluctuates per cell as an exact OU process
@@ -61,7 +62,25 @@ def simulate_population_dynamic_fU(fU0, n_cells=300, tau_fU=2.0, fU_cv=0.3, sigm
     is applied before the implicit relax, same noisy-then-implicit-relax pattern as
     interactive_app.py's sigma_a and check_CV_hypothesis.py's Row C -- no new numerical
     risk since a_step_implicit's bracket proof doesn't care how the starting point was
-    produced, only that it's >=0.
+    produced, only that it's >=0. Found to have no discernible effect even up to
+    sigma_a=3x the steady-state a* (see CLAUDE.md) -- fU already forces a directly via
+    pR_max_t, so an independent noise source on a gets reabsorbed.
+
+    sigma_fR=0.0 (default) leaves fR at its analytic value _f_R(a, pR_max_t). sigma_fR>0
+    adds idea 3's third variant: an independent, zero-mean OU process (its own state,
+    same tau_fU as its correlation time) added on top of the analytic fR each step --
+    fU keeps driving its own pR_max_t-mediated forcing on both a and fR unchanged, this
+    is a *second*, decoupled noise channel landing on the pR relaxation target itself
+    rather than on a. sigma_fR is an absolute diffusion coefficient in pR units (same
+    convention as sigma_a) -- callers wanting a shared scale across strains should pick
+    one reference (e.g. pR0 of a single strain) rather than pass a per-strain fraction,
+    since strains' steady-state pR0 varies enough (~0.28-0.36 across FUS) that a
+    per-strain-relative fraction confounds the fU0-dependence of the resulting effect
+    with a difference in absolute noise magnitude. The resulting fR is clipped into
+    [pR_min, pR_max_t] (with a small margin) before use, since a_step_implicit's bracket
+    proof requires pR in [pR_min, pR_max] as an invariant -- unclipped fR noise could
+    push pR out of that range and break the invariant the same way unbounded kt_mult
+    noise did (see CLAUDE.md's kt-noise dead end).
 
     Returns per-cell, time-averaged (post-burn-in) arrays: fU, kappa, A_U.
     """
@@ -76,6 +95,7 @@ def simulate_population_dynamic_fU(fU0, n_cells=300, tau_fU=2.0, fU_cv=0.3, sigm
     fU = np.full(n_cells, fU0)
     a = np.full(n_cells, a0)
     pR = np.full(n_cells, pR0)
+    fR_noise = np.zeros(n_cells)
 
     sum_kappa = np.zeros(n_cells)
     sum_AU = np.zeros(n_cells)
@@ -89,7 +109,11 @@ def simulate_population_dynamic_fU(fU0, n_cells=300, tau_fU=2.0, fU_cv=0.3, sigm
 
         a_noisy = np.clip(a + np.sqrt(dt)*sigma_a*np.random.randn(n_cells), 0.0, None)
         a = pscs.a_step_implicit(pR, a_noisy, nutrition, dt, pR_max=pR_max_t)
-        pR = pR + dt*_Jt(a, pR)*(_f_R(a, pR_max=pR_max_t) - pR)
+
+        fR_noise = _ou_step(fR_noise, 0.0, tau_fU, sigma_fR, dt, np.random.randn(n_cells))
+        margin = 0.01*(pR_max_t - pR_min)
+        fR_eff = np.clip(_f_R(a, pR_max=pR_max_t) + fR_noise, pR_min + margin, pR_max_t - margin)
+        pR = pR + dt*_Jt(a, pR)*(fR_eff - pR)
 
         if i >= burn_in_steps:
             kappa = _kappa(a, pR)
@@ -333,6 +357,70 @@ def sweep_mixed_noise(sigma_a_values=None, fU0_list=None, tau_fU=0.3, fU_cv=0.3,
         plt.show()
 
     return dict(sigma_a=sigma_a_values, correlations=correlations)
+
+
+def sweep_fR_noise(sigma_fR_values=None, fU0_list=None, tau_fU=0.3, fU_cv=0.3,
+                    n_cells=200, dt=1e-3, T=20.0, burn_in_frac=0.3, out_dir=None, save=True,
+                    fname="fR_noise_sweep.png"):
+    """
+    Idea 3 variant: sweeps sigma_fR (strength of the independent, fU-decoupled OU noise
+    on the pR relaxation target fR) at fixed tau_fU (default 0.3, idea 1's
+    strongly-negative regime -- see sweep_tau_fU), for each strain in fU0_list. Unlike
+    sweep_mixed_noise (noise on a, found to have no effect), this lands the independent
+    noise channel on fR itself -- see simulate_population_dynamic_fU's docstring for why
+    that's a mechanistically distinct place to inject it (a and fR both get fU's direct
+    forcing; this adds a second, decoupled channel on fR only).
+
+    sigma_fR_values is an absolute diffusion coefficient, shared across all strains --
+    default is scaled off the steady-state pR0 of fU0_list[0] (same a_ref pattern as
+    sweep_mixed_noise), so every strain gets the same absolute noise rather than a
+    per-strain fraction (which would confound fU0-dependence of the effect with the
+    ~0.28-0.36 spread in strains' own steady-state pR0).
+
+    Returns dict(sigma_fR=sigma_fR_values, correlations={fU0: [corr per sigma_fR]}).
+    """
+    if fU0_list is None:
+        fU0_list = FUS
+    if sigma_fR_values is None:
+        _, pR0_ref = strain_steady_state(fU0_list[0])
+        sigma_fR_values = pR0_ref*np.array([0.0, 0.05, 0.1, 0.2, 0.3, 0.5])
+
+    correlations = {fU0: [] for fU0 in fU0_list}
+
+    for sigma_fR in sigma_fR_values:
+        for fU0 in fU0_list:
+            result = simulate_population_dynamic_fU(fU0, n_cells=n_cells, tau_fU=tau_fU,
+                                                      fU_cv=fU_cv, sigma_fR=sigma_fR,
+                                                      dt=dt, T=T, burn_in_frac=burn_in_frac)
+            cor = np.corrcoef(result["A_U"], result["kappa"])[0, 1]
+            correlations[fU0].append(cor)
+            print(f"sigma_fR={sigma_fR:.2e}, fU0={fU0}: within-strain corr(A_U, kappa) = {cor:.3f}")
+
+    fig, ax = plt.subplots(figsize=(8, 6))
+    for fU0, colour in zip(fU0_list, COLOURS):
+        ax.plot(sigma_fR_values, correlations[fU0], 'o-', color=colour, label=f"$f_U$={fU0}")
+
+    ax.set_xlabel(r"$\sigma_{fR}$")
+    ax.set_ylabel("within-strain corr($A_U$, $\\kappa$)")
+    ax.set_title(f"Within-strain $A_U$-$\\kappa$ correlation vs. fR-noise strength\n"
+                 rf"($\tau_{{fU}}$={tau_fU})")
+    ax.axhline(0, color='grey', linewidth=0.8, zorder=0)
+    ax.legend(fontsize=8)
+    plt.tight_layout()
+
+    if save:
+        if out_dir is None:
+            out_dir = Path(__file__).resolve().parent.parent / "out" / "Simpsons paradox dynamic fU"
+        out_dir = Path(out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        fpath = out_dir/fname
+        fig.savefig(fpath, dpi=150)
+        plt.close(fig)
+        print(f"Saved to {fpath}")
+    else:
+        plt.show()
+
+    return dict(sigma_fR=sigma_fR_values, correlations=correlations)
 
 
 def _onset_tau_fU(tau_fU_values, corrs):

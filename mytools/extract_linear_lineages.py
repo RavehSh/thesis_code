@@ -59,7 +59,7 @@ def add_lineage_generation_columns(data: pd.DataFrame,
 
 
 def keep_long_linear_lineages(data: pd.DataFrame, index_column="cell_index", mother_column="m_cell_index",
-                               mother_placeholder=-1):
+                               mother_placeholder=-1, tie_break="first"):
     """
     Keeping only longest linear branches of each lineage in df.
     For example, if the df contains the following lineage:
@@ -72,8 +72,14 @@ def keep_long_linear_lineages(data: pd.DataFrame, index_column="cell_index", mot
     :param mother_column: column holding mother cell index
     :param mother_placeholder: sentinel mother value marking a cell with no tracked mother (see
         add_lineage_generation_columns)
+    :param tie_break: when a lineage has more than one branch reaching the same (maximal) generation,
+        "first" keeps the branch whose tip appears first in `data`'s row order (matches pandas'
+        Series.idxmax, the original/default behavior); "last" keeps the other branch instead.
     :return: A filtered dataframe as described, with an additional "Generation" and "Lineage" column
     """
+    if tie_break not in ("first", "last"):
+        raise ValueError(f"tie_break must be 'first' or 'last', got {tie_break!r}")
+
     # Adding lineage & generation columns
     df_lineage_labeled = add_lineage_generation_columns(data, index_column, mother_column, mother_placeholder)
     # Setting cell index to column for simplicity
@@ -84,7 +90,11 @@ def keep_long_linear_lineages(data: pd.DataFrame, index_column="cell_index", mot
     for lineage in lineages:
 
         lineage_df = df_lineage_labeled[df_lineage_labeled[LINEAGE] == lineage]
-        last_cell = lineage_df[GENERATION].idxmax()
+        if tie_break == "first":
+            last_cell = lineage_df[GENERATION].idxmax()
+        else:
+            max_generation = lineage_df[GENERATION].max()
+            last_cell = lineage_df.index[lineage_df[GENERATION] == max_generation][-1]
         generation = lineage_df.at[last_cell,GENERATION]
 
         current_cell_index = last_cell
@@ -98,7 +108,7 @@ def keep_long_linear_lineages(data: pd.DataFrame, index_column="cell_index", mot
     return filtered_df.reset_index()
 
 
-def filter_short_lineages(lineages_df, min_lin_length=3):
+def filter_short_lineages(lineages_df, min_lin_length=2):
     """
     remove all rows that belong to a
     :param lineages_df: a df with a "Lineage" column, typically output of keep_long_linear_lineages

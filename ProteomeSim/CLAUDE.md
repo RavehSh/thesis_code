@@ -49,28 +49,6 @@ Hill functions: `f(a) = 1/(1+(a/AN)²)` (decreasing), `g(a) = (a/AT)²/(1+(a/AT)
 All `σ` values in `noise_sigmas` are **diffusion coefficients**; per-step noise = `σ·√dt·η` (Itô-correct, dt-independent).  
 Exception: `fR` noise is **quenched** (fixed per cell, plain `σ·randn`, no √dt) — static disorder, not a diffusion process.
 
-### Parameters (`PARAM_CFG`)
-
-| id | default | log-scale |
-|----|---------|-----------|
-| AN | 1e-3 | yes |
-| AT | 1e-4 | yes |
-| kt0 | 2.6 | no |
-| kn_low | 4.8 | no |
-| kn_high | 10.0 | no |
-| pR_min | 0.049 | no |
-| pR_max | 0.55 | no |
-| alpha | 4.5 | no |
-| beta | 1.1 | no |
-
-Noise-only sliders (no value slider): `a`, `fR`, `pR`.  
-`_NOISE_MAX` sets the slider ceiling for each noise term.
-
-### Store keys
-
-`dcc.Store` holds 8 arrays per simulation run:  
-`pR_lo_avg`, `k_lo_avg`, `pR_lo_last`, `k_lo_last` (low nutrition) and the `_hi_` equivalents.
-
 ### Output
 
 Scatter plot κ (x) vs pᴿ (y), red = low nutrition, blue = high nutrition.  

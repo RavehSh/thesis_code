@@ -59,7 +59,6 @@ def time_res_sweep():
     real_sizes, real_times = generate_noiseless_bd_lineage(tau=tau, N=100000)
 
     max_res = int(min([real_times[i + 1] - real_times[i] for i in range(len(real_times) - 1)]))
-    print(max_res)
 
     correlations = np.zeros(max_res)
     correlations[0] = self_correlation(real_sizes)

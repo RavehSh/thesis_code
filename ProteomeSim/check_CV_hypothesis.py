@@ -41,7 +41,7 @@ def sample_iid_noisy_a_pR(a0, pR0, sigma_a, sigma_pR, N_samples=400):
     return a, pR
 
 
-def sample_ou_a_pR(a_mean, pR_mean, sigma_a, sigma_pR, N_samples=400, tau_R=0.3, tau_a=0.02, dt=0.0001):
+def sample_ou_a_pR(a_mean, pR_mean, sigma_a, sigma_pR, N_samples=400, tau_R=0.3, tau_a=0.02, dt=0.001):
     """a and pR each evolve as independent Ornstein-Uhlenbeck processes."""
     noise_a = np.random.randn(N_samples)
     noise_pR = np.random.randn(N_samples)
@@ -221,7 +221,7 @@ ROWS = [
          sampler=sample_iid_noisy_a_pR, kind="a_pR", N_samples=1000,
          sigma_kwargs=lambda a0, pR0: dict(sigma_a=_sigma_a(a0, pR0), sigma_pR=_sigma_pR_or_fR(a0, pR0))),
     dict(letter="B", label="ou", description="pR/fR: OU, a/kt: OU",
-         sampler=sample_ou_a_pR, kind="a_pR", N_samples=400,
+         sampler=sample_ou_a_pR, kind="a_pR", N_samples=1000,
          sigma_kwargs=lambda a0, pR0: dict(sigma_a=_sigma_a(a0, pR0), sigma_pR=_sigma_pR_or_fR(a0, pR0))),
     dict(letter="C", label="pR_ou_a_ode_noise", description="pR/fR: OU, a/kt: ODE+noise",
          sampler=sample_a_noisy_dynamic_pR_ou, kind="a_pR", N_samples=400,

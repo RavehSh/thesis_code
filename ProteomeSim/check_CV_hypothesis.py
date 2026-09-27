@@ -148,6 +148,29 @@ def sample_kt_multiplicative_ou_noise_pR_relaxing_to_noisy_fR(a_mean, fR_mean, s
     return kt, pR
 
 
+
+def sample_kt_multiplicative_ou_noise_pR_ou(a_mean, pR_mean, sigma_kt_ou, sigma_pR,
+                                                              N_samples=400, tau_R=0.1, tau_kt=0.01, dt=0.001):
+    """a evolves deterministically (via kt, which carries multiplicative Ornstein-Uhlenbeck
+    noise); pR is an OU process."""
+
+    noise_kt = np.random.randn(N_samples)
+    noise_pR = np.random.randn(N_samples)
+    a = np.zeros(N_samples)
+    pR = np.zeros(N_samples)
+    kt = np.zeros(N_samples)
+    kt_ou_noise = np.zeros(N_samples)
+    a[0], pR[0], kt[0] = a_mean, pR_mean, _kt(a_mean)
+
+    for t in range(N_samples - 1):
+        a[t + 1] = a[t] + _dAdt_kt(a[t], kt[t], pR[t])*dt
+        pR[t + 1] = _ou_step(pR[t], pR_mean, tau_R, sigma_pR, dt, noise_pR[t])
+
+        kt_ou_noise[t + 1] = _ou_step(kt_ou_noise[t], 0, tau_kt, sigma_kt_ou, dt, noise_kt[t])
+        kt[t + 1] = _kt(a[t + 1])*(1 + kt_ou_noise[t + 1])
+
+    return kt, pR
+
 def measured_k_pR_cor(a, pR):
     kappa = _kappa(a, pR)
     cor = np.corrcoef(kappa, pR)[0, 1]
@@ -223,22 +246,29 @@ ROWS = [
     dict(letter="B", label="ou", description="pR/fR: OU, a/kt: OU",
          sampler=sample_ou_a_pR, kind="a_pR", N_samples=1000,
          sigma_kwargs=lambda a0, pR0: dict(sigma_a=_sigma_a(a0, pR0), sigma_pR=_sigma_pR_or_fR(a0, pR0))),
+    dict(letter="C0", label="pR_ou_a_ode_no_noise", description="pR/fR: OU, a/kt: ODE",
+         sampler=sample_a_noisy_dynamic_pR_ou, kind="a_pR", N_samples=1000,
+         sigma_kwargs=lambda a0, pR0: dict(sigma_pR=_sigma_pR_or_fR(a0, pR0)),
+         fixed_kwargs=dict(sigma_a=0.0)),
     dict(letter="C", label="pR_ou_a_ode_noise", description="pR/fR: OU, a/kt: ODE+noise",
-         sampler=sample_a_noisy_dynamic_pR_ou, kind="a_pR", N_samples=400,
+         sampler=sample_a_noisy_dynamic_pR_ou, kind="a_pR", N_samples=1000,
          sigma_kwargs=lambda a0, pR0: dict(sigma_a=_sigma_a(a0, pR0), sigma_pR=_sigma_pR_or_fR(a0, pR0))),
     dict(letter="D", label="fR_ou_pR_ode_a_ode_no_noise", description="pR/fR: fR-OU/pR-ode, a/kt: ODE (no noise)",
-         sampler=sample_a_noisy_dynamic_pR_relaxing_to_noisy_fR, kind="a_pR", N_samples=400,
+         sampler=sample_a_noisy_dynamic_pR_relaxing_to_noisy_fR, kind="a_pR", N_samples=1000,
          sigma_kwargs=lambda a0, pR0: dict(sigma_fR=_sigma_pR_or_fR(a0, pR0)),
          fixed_kwargs=dict(sigma_a=0.0)),
     dict(letter="E", label="fR_ou_pR_ode_a_ode_noise", description="pR/fR: fR-OU/pR-ode, a/kt: ODE+noise",
-         sampler=sample_a_noisy_dynamic_pR_relaxing_to_noisy_fR, kind="a_pR", N_samples=400,
+         sampler=sample_a_noisy_dynamic_pR_relaxing_to_noisy_fR, kind="a_pR", N_samples=1000,
          sigma_kwargs=lambda a0, pR0: dict(sigma_a=_sigma_a(a0, pR0), sigma_fR=_sigma_pR_or_fR(a0, pR0))),
     dict(letter="F", label="fR_ou_pR_ode_a_ou", description="pR/fR: fR-OU/pR-ode, a/kt: OU",
-         sampler=sample_a_ou_pR_relaxing_to_noisy_fR, kind="a_pR", N_samples=400,
+         sampler=sample_a_ou_pR_relaxing_to_noisy_fR, kind="a_pR", N_samples=1000,
          sigma_kwargs=lambda a0, pR0: dict(sigma_a=_sigma_a(a0, pR0), sigma_fR=_sigma_pR_or_fR(a0, pR0))),
     dict(letter="G", label="fR_ou_pR_ode_kt_mult_ou", description="pR/fR: fR-OU/pR-ode, a/kt: Kt(t)=kt(a(t))*(1+OU), a-ODE",
-         sampler=sample_kt_multiplicative_ou_noise_pR_relaxing_to_noisy_fR, kind="kt_pR", N_samples=400,
+         sampler=sample_kt_multiplicative_ou_noise_pR_relaxing_to_noisy_fR, kind="kt_pR", N_samples=1000,
          sigma_kwargs=lambda a0, pR0: dict(sigma_kt_ou=_sigma_kt_ou(a0, pR0), sigma_fR=_sigma_pR_or_fR(a0, pR0))),
+    dict(letter="G2", label="pR_ou_kt_mult_ou", description="pR/fR: OU, a/kt: Kt(t)=kt(a(t))*(1+OU), a-ODE",
+         sampler=sample_kt_multiplicative_ou_noise_pR_ou, kind="kt_pR", N_samples=1000,
+         sigma_kwargs=lambda a0, pR0: dict(sigma_kt_ou=_sigma_kt_ou(a0, pR0), sigma_pR=_sigma_pR_or_fR(a0, pR0))),
 ]
 
 
@@ -248,8 +278,10 @@ def measure_cv_cor_for_row(row, N_grid=30):
     old measure_cv_cor_across_a_pR_grid / measure_cv_cor_across_kt_pR_grid into one
     function driven by the row's "kind" (a_pR vs kt_pR)."""
     a0, pR0 = get_initial_values()
-    a_vals = a0*np.linspace(0.999, 1.001, N_grid)
-    pR_vals = pR0*np.linspace(0.999, 1.001, N_grid)
+    # a_vals = a0*np.linspace(0.999, 1.001, N_grid)
+    a_vals = a0*np.ones(N_grid)
+    # pR_vals = pR0*np.linspace(0.999, 1.001, N_grid)
+    pR_vals = pR0*np.ones(N_grid)
 
     cv_ratios = []
     cv_ratios_fixed = []

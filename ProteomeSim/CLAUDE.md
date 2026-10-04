@@ -68,6 +68,8 @@ Gotcha (fixed): `a`'s dynamics are stiff near `a≈AT` (local relaxation rate ca
 
 Rows are organized as a lettered registry `ROWS` (A-G, each a distinct pR/fR × a/kt sampling combination — see the module docstring/comments for the mapping). Run `python check_CV_hypothesis.py` (or call `generate_all_row_plots()`) to regenerate all 7 rows' plots at once, saved to `../out/pR-growth rate CV hypothesis/row_<letter>_<label>.png`. No more manual toggling of which row to run.
 
+**Update (2026-09-28):** `ROWS` now covers the full 2×4 $\phi_R/f_R$ × $a/k_t$ grid (9 entries, including previously-missing `C0`/`G2`). `measure_cv_cor_for_row`'s mean sweep changed from `pR0*np.linspace(0.999,1.001,N_grid)` to `pR0*np.ones(N_grid)` (exact pin at the optimum) — the correlation sign flip still occurs, so it's driven by stochasticity alone, not a mean-offset sweep. `plot_measured_cv_cor_vs_prediction`/`generate_all_row_plots` gained a `fixed_only` option (single-panel, shifted-CV-only plots, saved to a `fixed_only` subfolder).
+
 ---
 
 ## Active exploration: `simpsons_dynamic_fU.py`

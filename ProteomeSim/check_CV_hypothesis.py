@@ -206,9 +206,9 @@ def plot_measured_cv_cor_vs_prediction(cv_ratios, cv_ratios_fixed, measured_corr
         ax.plot(cv_ratios_fixed_cont, predicted_cors_fixed, color='red')
 
         ax.legend(["simulated", "model"])
-        ax.set_title("K-pR correlation vs. CV ratio (fixed)")
-        ax.set_xlabel(r'CV ratio ($CV_{KT}$/$CV_{\phi_R-\phi_{R,\min}}$)')
-        ax.set_ylabel("corr(GR,pR)")
+        ax.set_title(r"$\kappa$–$\phi_R$ correlation vs. CV ratio (fixed)")
+        ax.set_xlabel(r'CV ratio ($CV_{k_t}$/$CV_{\phi_R-\phi_{R,\min}}$)')
+        ax.set_ylabel(r"corr($\kappa$,$\phi_R$)")
 
         plt.xlim([0, 50])
         plt.tight_layout()
@@ -231,9 +231,9 @@ def plot_measured_cv_cor_vs_prediction(cv_ratios, cv_ratios_fixed, measured_corr
     ax1.plot(cv_ratios_cont, predicted_cors, color='blue')
 
     ax1.legend(["simulated", "model"])
-    ax1.set_title("K-pR correlation vs. CV ratio (unfixed)")
-    ax1.set_xlabel(r'CV ratio ($CV_{KT}$/$CV_{\phi_R}$)')
-    ax1.set_ylabel("corr(GR,pR)")
+    ax1.set_title(r"$\kappa$–$\phi_R$ correlation vs. CV ratio (unfixed)")
+    ax1.set_xlabel(r'CV ratio ($CV_{k_t}$/$CV_{\phi_R}$)')
+    ax1.set_ylabel(r"corr($\kappa$,$\phi_R$)")
     # model
 
     # 2. Second graph - with fixing (cv(pR)->CV(pR-pR_min))
@@ -241,9 +241,9 @@ def plot_measured_cv_cor_vs_prediction(cv_ratios, cv_ratios_fixed, measured_corr
     ax2.plot(cv_ratios_fixed_cont, predicted_cors_fixed, color='red')
 
     ax2.legend(["simulated", "model"])
-    ax2.set_title("K-pR correlation vs. CV ratio (fixed)")
-    ax2.set_xlabel(r'CV ratio ($CV_{KT}$/$CV_{\phi_R-\phi_{R,\min}}$)')
-    ax2.set_ylabel("corr(GR,pR)")
+    ax2.set_title(r"$\kappa$–$\phi_R$ correlation vs. CV ratio (fixed)")
+    ax2.set_xlabel(r'CV ratio ($CV_{k_t}$/$CV_{\phi_R-\phi_{R,\min}}$)')
+    ax2.set_ylabel(r"corr($\kappa$,$\phi_R$)")
 
     plt.xlim([0, 50])
     plt.tight_layout()
@@ -264,33 +264,33 @@ _sigma_kt_ou = lambda a0, pR0: abs(0.2*np.random.rand())
 # sampler's output: "a_pR" for samplers returning (a, pR) (kt derived via _kt(a)), or
 # "kt_pR" for samplers returning (kt, pR) directly (Row G, where kt carries its own noise).
 ROWS = [
-    dict(letter="A", label="iid", description="pR/fR: i.i.d, a/kt: i.i.d",
+    dict(letter="A", label="iid", description=r"$\phi_R$/$f_R$: i.i.d., $a$/$k_t$: i.i.d.",
          sampler=sample_iid_noisy_a_pR, kind="a_pR", N_samples=1000,
          sigma_kwargs=lambda a0, pR0: dict(sigma_a=_sigma_a(a0, pR0), sigma_pR=_sigma_pR_or_fR(a0, pR0))),
-    dict(letter="B", label="ou", description="pR/fR: OU, a/kt: OU",
+    dict(letter="B", label="ou", description=r"$\phi_R$/$f_R$: OU, $a$/$k_t$: OU",
          sampler=sample_ou_a_pR, kind="a_pR", N_samples=1000,
          sigma_kwargs=lambda a0, pR0: dict(sigma_a=_sigma_a(a0, pR0), sigma_pR=_sigma_pR_or_fR(a0, pR0))),
-    dict(letter="C0", label="pR_ou_a_ode_no_noise", description="pR/fR: OU, a/kt: ODE",
+    dict(letter="C0", label="pR_ou_a_ode_no_noise", description=r"$\phi_R$/$f_R$: OU, $a$/$k_t$: ODE",
          sampler=sample_a_noisy_dynamic_pR_ou, kind="a_pR", N_samples=1000,
          sigma_kwargs=lambda a0, pR0: dict(sigma_pR=_sigma_pR_or_fR(a0, pR0)),
          fixed_kwargs=dict(sigma_a=0.0)),
-    dict(letter="C", label="pR_ou_a_ode_noise", description="pR/fR: OU, a/kt: ODE+noise",
+    dict(letter="C", label="pR_ou_a_ode_noise", description=r"$\phi_R$/$f_R$: OU, $a$/$k_t$: ODE+noise",
          sampler=sample_a_noisy_dynamic_pR_ou, kind="a_pR", N_samples=1000,
          sigma_kwargs=lambda a0, pR0: dict(sigma_a=_sigma_a(a0, pR0), sigma_pR=_sigma_pR_or_fR(a0, pR0))),
-    dict(letter="D", label="fR_ou_pR_ode_a_ode_no_noise", description="pR/fR: fR-OU/pR-ode, a/kt: ODE (no noise)",
+    dict(letter="D", label="fR_ou_pR_ode_a_ode_no_noise", description=r"$f_R/\phi_R$: $f_R$-OU/$\phi_R$-ODE, $a$/$k_t$: ODE (no noise)",
          sampler=sample_a_noisy_dynamic_pR_relaxing_to_noisy_fR, kind="a_pR", N_samples=1000,
          sigma_kwargs=lambda a0, pR0: dict(sigma_fR=_sigma_pR_or_fR(a0, pR0)),
          fixed_kwargs=dict(sigma_a=0.0)),
-    dict(letter="E", label="fR_ou_pR_ode_a_ode_noise", description="pR/fR: fR-OU/pR-ode, a/kt: ODE+noise",
+    dict(letter="E", label="fR_ou_pR_ode_a_ode_noise", description=r"$f_R/\phi_R$: $f_R$-OU/$\phi_R$-ODE, $a$/$k_t$: ODE+noise",
          sampler=sample_a_noisy_dynamic_pR_relaxing_to_noisy_fR, kind="a_pR", N_samples=1000,
          sigma_kwargs=lambda a0, pR0: dict(sigma_a=_sigma_a(a0, pR0), sigma_fR=_sigma_pR_or_fR(a0, pR0))),
-    dict(letter="F", label="fR_ou_pR_ode_a_ou", description="pR/fR: fR-OU/pR-ode, a/kt: OU",
+    dict(letter="F", label="fR_ou_pR_ode_a_ou", description=r"$f_R/\phi_R$: $f_R$-OU/$\phi_R$-ODE, $a$/$k_t$: OU",
          sampler=sample_a_ou_pR_relaxing_to_noisy_fR, kind="a_pR", N_samples=1000,
          sigma_kwargs=lambda a0, pR0: dict(sigma_a=_sigma_a(a0, pR0), sigma_fR=_sigma_pR_or_fR(a0, pR0))),
-    dict(letter="G", label="fR_ou_pR_ode_kt_mult_ou", description="pR/fR: fR-OU/pR-ode, a/kt: Kt(t)=kt(a(t))*(1+OU), a-ODE",
+    dict(letter="G", label="fR_ou_pR_ode_kt_mult_ou", description=r"$f_R/\phi_R$: $f_R$-OU/$\phi_R$-ODE, $a$/$k_t$: $k_t(t)=k_t(a(t))\cdot(1+OU)$, $a$-ODE",
          sampler=sample_kt_multiplicative_ou_noise_pR_relaxing_to_noisy_fR, kind="kt_pR", N_samples=1000,
          sigma_kwargs=lambda a0, pR0: dict(sigma_kt_ou=_sigma_kt_ou(a0, pR0), sigma_fR=_sigma_pR_or_fR(a0, pR0))),
-    dict(letter="G2", label="pR_ou_kt_mult_ou", description="pR/fR: OU, a/kt: Kt(t)=kt(a(t))*(1+OU), a-ODE",
+    dict(letter="G2", label="pR_ou_kt_mult_ou", description=r"$\phi_R$/$f_R$: OU, $a$/$k_t$: $k_t(t)=k_t(a(t))\cdot(1+OU)$, $a$-ODE",
          sampler=sample_kt_multiplicative_ou_noise_pR_ou, kind="kt_pR", N_samples=1000,
          sigma_kwargs=lambda a0, pR0: dict(sigma_kt_ou=_sigma_kt_ou(a0, pR0), sigma_pR=_sigma_pR_or_fR(a0, pR0))),
 ]
@@ -358,7 +358,7 @@ def generate_all_row_plots(out_dir=None, fixed_only=False):
 
 
 def main():
-    generate_all_row_plots()
+    generate_all_row_plots(fixed_only=True)
 
 
 if __name__ == '__main__':

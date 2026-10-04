@@ -192,7 +192,7 @@ def get_cv_cor_prediction_xy(cv_ratios):
 
 
 def plot_measured_cv_cor_vs_prediction(cv_ratios, cv_ratios_fixed, measured_correlations,
-                                        title=None, save_path=None, fixed_only=False):
+                                        title=None, subtitle = False, save_path=None, fixed_only=False):
     # ------ Prepping predictions -----
     cv_ratios_fixed_cont, predicted_cors_fixed = get_cv_cor_prediction_xy(cv_ratios_fixed)
 
@@ -206,7 +206,8 @@ def plot_measured_cv_cor_vs_prediction(cv_ratios, cv_ratios_fixed, measured_corr
         ax.plot(cv_ratios_fixed_cont, predicted_cors_fixed, color='red')
 
         ax.legend(["simulated", "model"])
-        ax.set_title(r"$\kappa$–$\phi_R$ correlation vs. CV ratio (fixed)")
+        if subtitle:
+            ax.set_title(r"$\kappa$–$\phi_R$ correlation vs. CV ratio (fixed)")
         ax.set_xlabel(r'CV ratio ($CV_{k_t}$/$CV_{\phi_R-\phi_{R,\min}}$)')
         ax.set_ylabel(r"corr($\kappa$,$\phi_R$)")
 
@@ -335,7 +336,7 @@ def measure_cv_cor_for_row(row, N_grid=30):
     return cv_ratios, cv_ratios_fixed, measured_correlations
 
 
-def generate_all_row_plots(out_dir=None, fixed_only=False):
+def generate_all_row_plots(out_dir=None, fixed_only=False, subtitle = False):
     """Runs measure_cv_cor_for_row for every row in ROWS and saves each as a PNG,
     replacing the old workflow of manually toggling/commenting which row to run.
     With fixed_only=True, saves single-panel fixed-CV-definition plots to a
@@ -352,9 +353,10 @@ def generate_all_row_plots(out_dir=None, fixed_only=False):
         cv_ratios, cv_ratios_fixed, measured_correlations = measure_cv_cor_for_row(row)
         plot_measured_cv_cor_vs_prediction(
             cv_ratios, cv_ratios_fixed, measured_correlations,
-            title=f"Row {row['letter']}: {row['description']}",
+            title=f"{row['description']}",
             save_path=out_dir/f"row_{row['letter']}_{row['label']}.png",
-            fixed_only=fixed_only)
+            fixed_only=fixed_only,
+            subtitle = subtitle)
 
 
 def main():

@@ -192,10 +192,34 @@ def get_cv_cor_prediction_xy(cv_ratios):
 
 
 def plot_measured_cv_cor_vs_prediction(cv_ratios, cv_ratios_fixed, measured_correlations,
-                                        title=None, save_path=None):
+                                        title=None, save_path=None, fixed_only=False):
     # ------ Prepping predictions -----
-    cv_ratios_cont, predicted_cors = get_cv_cor_prediction_xy(cv_ratios)
     cv_ratios_fixed_cont, predicted_cors_fixed = get_cv_cor_prediction_xy(cv_ratios_fixed)
+
+    if fixed_only:
+        # ------ Plotting (fixed CV definition only) --------
+        fig, ax = plt.subplots(figsize=(10, 5))
+        if title:
+            fig.suptitle(title)
+
+        ax.plot(cv_ratios_fixed, measured_correlations, '.', color='black')
+        ax.plot(cv_ratios_fixed_cont, predicted_cors_fixed, color='red')
+
+        ax.legend(["simulated", "model"])
+        ax.set_title("K-pR correlation vs. CV ratio (fixed)")
+        ax.set_xlabel(r'CV ratio ($CV_{KT}$/$CV_{\phi_R-\phi_{R,\min}}$)')
+        ax.set_ylabel("corr(GR,pR)")
+
+        plt.xlim([0, 50])
+        plt.tight_layout()
+        if save_path:
+            fig.savefig(save_path, dpi=150)
+            plt.close(fig)
+        else:
+            plt.show()
+        return
+
+    cv_ratios_cont, predicted_cors = get_cv_cor_prediction_xy(cv_ratios)
 
     # ------ Plotting --------
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 8), sharex=True)
@@ -311,12 +335,16 @@ def measure_cv_cor_for_row(row, N_grid=30):
     return cv_ratios, cv_ratios_fixed, measured_correlations
 
 
-def generate_all_row_plots(out_dir=None):
+def generate_all_row_plots(out_dir=None, fixed_only=False):
     """Runs measure_cv_cor_for_row for every row in ROWS and saves each as a PNG,
-    replacing the old workflow of manually toggling/commenting which row to run."""
+    replacing the old workflow of manually toggling/commenting which row to run.
+    With fixed_only=True, saves single-panel fixed-CV-definition plots to a
+    'fixed_only' subfolder instead of the default two-panel fixed+unfixed comparison."""
     if out_dir is None:
         out_dir = Path(__file__).resolve().parent.parent / "out" / "pR-growth rate CV hypothesis"
     out_dir = Path(out_dir)
+    if fixed_only:
+        out_dir = out_dir / "fixed_only"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     for row in ROWS:
@@ -325,7 +353,8 @@ def generate_all_row_plots(out_dir=None):
         plot_measured_cv_cor_vs_prediction(
             cv_ratios, cv_ratios_fixed, measured_correlations,
             title=f"Row {row['letter']}: {row['description']}",
-            save_path=out_dir/f"row_{row['letter']}_{row['label']}.png")
+            save_path=out_dir/f"row_{row['letter']}_{row['label']}.png",
+            fixed_only=fixed_only)
 
 
 def main():

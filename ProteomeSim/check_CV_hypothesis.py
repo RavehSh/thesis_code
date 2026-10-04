@@ -11,6 +11,21 @@ from matplotlib import pyplot as plt
 from prot_single_cell_sim import _kt, _kn, _kappa, get_initial_values, pR_min,pR_max, a_step_implicit
 
 
+# Limit for X axis
+XLIM = 20
+
+# All plot text at 2x matplotlib's defaults (font.size 10->20, 'large' 12->24).
+plt.rcParams.update({
+    'font.size': 20,
+    'axes.titlesize': 24,
+    'axes.labelsize': 20,
+    'xtick.labelsize': 20,
+    'ytick.labelsize': 20,
+    'legend.fontsize': 20,
+    'figure.titlesize': 24,
+})
+
+
 def _ou_step(x_prev, x_mean, tau, sigma, dt, noise):
     """One exact step of an Ornstein-Uhlenbeck process relaxing toward x_mean."""
     return x_mean + (x_prev - x_mean)*np.exp(-dt/tau) + np.sqrt(1 - np.exp(-2*dt/tau))*sigma*noise
@@ -211,7 +226,7 @@ def plot_measured_cv_cor_vs_prediction(cv_ratios, cv_ratios_fixed, measured_corr
         ax.set_xlabel(r'CV ratio ($CV_{k_t}$/$CV_{\phi_R-\phi_{R,\min}}$)')
         ax.set_ylabel(r"corr($\kappa$,$\phi_R$)")
 
-        plt.xlim([0, 50])
+        plt.xlim([0, XLIM])
         plt.tight_layout()
         if save_path:
             fig.savefig(save_path, dpi=150)
@@ -246,7 +261,7 @@ def plot_measured_cv_cor_vs_prediction(cv_ratios, cv_ratios_fixed, measured_corr
     ax2.set_xlabel(r'CV ratio ($CV_{k_t}$/$CV_{\phi_R-\phi_{R,\min}}$)')
     ax2.set_ylabel(r"corr($\kappa$,$\phi_R$)")
 
-    plt.xlim([0, 50])
+    plt.xlim([0, XLIM])
     plt.tight_layout()
     if save_path:
         fig.savefig(save_path, dpi=150)
@@ -336,7 +351,7 @@ def measure_cv_cor_for_row(row, N_grid=30):
     return cv_ratios, cv_ratios_fixed, measured_correlations
 
 
-def generate_all_row_plots(out_dir=None, fixed_only=False, subtitle = False):
+def generate_all_row_plots(out_dir=None, fixed_only=False, subtitle = False, show_title=False):
     """Runs measure_cv_cor_for_row for every row in ROWS and saves each as a PNG,
     replacing the old workflow of manually toggling/commenting which row to run.
     With fixed_only=True, saves single-panel fixed-CV-definition plots to a
@@ -348,12 +363,15 @@ def generate_all_row_plots(out_dir=None, fixed_only=False, subtitle = False):
         out_dir = out_dir / "fixed_only"
     out_dir.mkdir(parents=True, exist_ok=True)
 
+
+
     for row in ROWS:
         print(f"Row {row['letter']}: {row['description']}")
         cv_ratios, cv_ratios_fixed, measured_correlations = measure_cv_cor_for_row(row)
+        title = row['description'] if show_title else None
         plot_measured_cv_cor_vs_prediction(
             cv_ratios, cv_ratios_fixed, measured_correlations,
-            title=f"{row['description']}",
+            title=title,
             save_path=out_dir/f"row_{row['letter']}_{row['label']}.png",
             fixed_only=fixed_only,
             subtitle = subtitle)

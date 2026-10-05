@@ -270,6 +270,33 @@ def plot_measured_cv_cor_vs_prediction(cv_ratios, cv_ratios_fixed, measured_corr
         plt.show()
 
 
+def plot_phase_change(row_letter="C", xlim=3, title=None, save_path=None):
+    """Simulated corr(kappa, phi_R) vs. fixed CV ratio for one row, zoomed to [0, xlim]
+    around the sign-flip ("phase change"); dots only, no model curve.
+    Saves to the top-level 'pR-growth rate CV hypothesis' folder unless save_path is given."""
+    row = next((r for r in ROWS if r["letter"] == row_letter), None)
+    if row is None:
+        raise ValueError(f"No row with letter {row_letter!r}; available: {[r['letter'] for r in ROWS]}")
+
+    _, cv_ratios_fixed, measured_correlations = measure_cv_cor_for_row(row)
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+    if title:
+        fig.suptitle(title)
+    ax.plot(cv_ratios_fixed, measured_correlations, '.', color='black')
+    ax.set_xlabel(r'CV ratio ($CV_{k_t}$/$CV_{\phi_R-\phi_{R,\min}}$)')
+    ax.set_ylabel(r"corr($\kappa$,$\phi_R$)")
+    ax.set_xlim([0, xlim])
+    plt.tight_layout()
+
+    if save_path is None:
+        out_dir = Path(__file__).resolve().parent.parent / "out" / "pR-growth rate CV hypothesis"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        save_path = out_dir/f"phase_change_row_{row['letter']}_{row['label']}.png"
+    fig.savefig(save_path, dpi=150)
+    plt.close(fig)
+
+
 # Default noise-scale conventions, shared across rows for comparability.
 _sigma_a = lambda a0, pR0: a0*0.3*np.random.rand()
 _sigma_pR_or_fR = lambda a0, pR0: pR0*0.1*np.random.rand()
@@ -378,7 +405,8 @@ def generate_all_row_plots(out_dir=None, fixed_only=False, subtitle = False, sho
 
 
 def main():
-    generate_all_row_plots(fixed_only=True)
+    # generate_all_row_plots(fixed_only=True)
+    plot_phase_change(row_letter="C0",)
 
 
 if __name__ == '__main__':

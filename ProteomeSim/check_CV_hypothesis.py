@@ -56,7 +56,7 @@ def sample_iid_noisy_a_pR(a0, pR0, sigma_a, sigma_pR, N_samples=400):
     return a, pR
 
 
-def sample_ou_a_pR(a_mean, pR_mean, sigma_a, sigma_pR, N_samples=400, tau_R=0.3, tau_a=0.02, dt=0.001):
+def sample_ou_a_pR(a_mean, pR_mean, sigma_a, sigma_pR, N_samples=400, tau_R=0.3, tau_a=0.01, dt=0.001):
     """a and pR each evolve as independent Ornstein-Uhlenbeck processes."""
     noise_a = np.random.randn(N_samples)
     noise_pR = np.random.randn(N_samples)
@@ -90,7 +90,7 @@ def sample_a_noisy_dynamic_pR_ou(a_mean, pR_mean, sigma_a, sigma_pR,
 
 
 def sample_a_ou_pR_relaxing_to_noisy_fR(a_mean, fR_mean, sigma_a, sigma_fR,
-                                        N_samples=400, tau_R=0.1, tau_a=0.01, dt=0.001):
+                                        N_samples=400, tau_R=0.3, tau_a=0.01, dt=0.001):
     """a is an Ornstein-Uhlenbeck process; pR deterministically relaxes (at rate kappa)
     toward a noisy target fR, itself an Ornstein-Uhlenbeck process around pR_mean."""
     noise_a = np.random.randn(N_samples)
@@ -109,7 +109,7 @@ def sample_a_ou_pR_relaxing_to_noisy_fR(a_mean, fR_mean, sigma_a, sigma_fR,
 
 
 def sample_a_noisy_dynamic_pR_relaxing_to_noisy_fR(a_mean, fR_mean, sigma_a, sigma_fR,
-                                                   N_samples=400, tau_R=0.1, tau_a=0.01, dt=0.001):
+                                                   N_samples=400, tau_R=0.3, tau_a=0.01, dt=0.001):
     """a evolves via da = f(a,pR)+noise; pR deterministically relaxes (at rate kappa)
     toward a noisy target fR, itself an Ornstein-Uhlenbeck process around pR_mean."""
     noise_a = np.random.randn(N_samples)
@@ -129,7 +129,7 @@ def sample_a_noisy_dynamic_pR_relaxing_to_noisy_fR(a_mean, fR_mean, sigma_a, sig
 
 
 def sample_kt_multiplicative_ou_noise_pR_relaxing_to_noisy_fR(a_mean, fR_mean, sigma_kt_ou, sigma_fR,
-                                                              N_samples=400, tau_R=0.1, tau_kt=0.01, dt=0.001):
+                                                              N_samples=400, tau_R=0.3, tau_kt=0.01, dt=0.001):
     """a evolves deterministically (via kt, which carries multiplicative Ornstein-Uhlenbeck
     noise); pR deterministically relaxes (at rate kappa) toward a noisy target fR, itself an
     Ornstein-Uhlenbeck process around fR_mean.
@@ -165,7 +165,7 @@ def sample_kt_multiplicative_ou_noise_pR_relaxing_to_noisy_fR(a_mean, fR_mean, s
 
 
 def sample_kt_multiplicative_ou_noise_pR_ou(a_mean, pR_mean, sigma_kt_ou, sigma_pR,
-                                                              N_samples=400, tau_R=0.1, tau_kt=0.01, dt=0.001):
+                                                              N_samples=400, tau_R=0.3, tau_kt=0.01, dt=0.001):
     """a evolves deterministically (via kt, which carries multiplicative Ornstein-Uhlenbeck
     noise); pR is an OU process."""
 
@@ -300,7 +300,7 @@ def plot_phase_change(row_letter="C", xlim=3, title=None, save_path=None):
 # Default noise-scale conventions, shared across rows for comparability.
 _sigma_a = lambda a0, pR0: a0*0.3*np.random.rand()
 _sigma_pR_or_fR = lambda a0, pR0: pR0*0.1*np.random.rand()
-_sigma_kt_ou = lambda a0, pR0: abs(0.2*np.random.rand())
+_sigma_kt_ou = lambda a0, pR0: abs(0.3*np.random.rand())
 
 # Row registry: each row is one (pR/fR sampling, a/kt sampling) combination from the
 # CV-ratio hypothesis table. "kind" selects how correlation/CV are computed from the
@@ -405,8 +405,8 @@ def generate_all_row_plots(out_dir=None, fixed_only=False, subtitle = False, sho
 
 
 def main():
-    # generate_all_row_plots(fixed_only=True)
-    plot_phase_change(row_letter="C0",)
+    generate_all_row_plots(fixed_only=True)
+    # plot_phase_change(row_letter="C0",)
 
 
 if __name__ == '__main__':

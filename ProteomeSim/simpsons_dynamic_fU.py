@@ -244,6 +244,72 @@ def measure_and_plot_shared_budget(n_cells=300, tau_fR=2.0, fR_cv=0.3, dt=1e-3, 
                            f"shared_budget_tau{tau_fR}_cv{fR_cv}.png", save, out_dir)
 
 
+def simulate_population_shared_budget_fU_driven(fU0, n_cells=300, tau_fU=0.3, fU_cv=0.3,
+                                                 dt=1e-3, T=30.0, burn_in_frac=0.3, nutrition=False):
+    """
+    Idea 2, f_U-driven variant (same noise convention as simulate_population_dynamic_fU):
+    fU(t) is an exact OU process around fU0 with sigma_fU = fU_cv*fU0, and fR(t) is
+    slaved to it through the shared budget, fR(t) = fR0 + fU0 - fU(t). pR_max stays
+    fixed per strain, so fU reaches pR only through the fR target (unlike
+    simulate_population_dynamic_fU, where fU acts through pR_max(t)).
+
+    Replaces the fR-driven simulate_population_shared_budget for the thesis figure: there
+    sigma_fR = 0.3*fR0 >> fU0 for small-fU0 strains, so the slaved fU hit its >=0 clip
+    about half the time and its time average no longer matched the strain's fU0.
+
+    Returns per-cell, time-averaged (post-burn-in) arrays: fU, kappa, A_U.
+    """
+    pR_max0 = pscs.pR_max
+    pR_max_strain = pR_max0 - fU0
+
+    a0, fR0 = strain_steady_state(fU0, nutrition=nutrition)  # pR0 at the fixed point == fR0
+    sigma_fU = fU_cv*fU0
+
+    n_steps = int(T/dt)
+    burn_in_steps = int(n_steps*burn_in_frac)
+
+    fU = np.full(n_cells, fU0)
+    a = np.full(n_cells, a0)
+    pR = np.full(n_cells, fR0)
+
+    sum_kappa = np.zeros(n_cells)
+    sum_AU = np.zeros(n_cells)
+    sum_fU = np.zeros(n_cells)
+    n_avg = 0
+
+    for i in range(n_steps):
+        fU = _ou_step(fU, fU0, tau_fU, sigma_fU, dt, np.random.randn(n_cells))
+        fU = np.clip(fU, 0.0, None)
+        fR = np.clip(fR0 + fU0 - fU, pR_min + 0.01, pR_max_strain - 0.01)
+
+        a = pscs.a_step_implicit(pR, a, nutrition, dt, pR_max=pR_max_strain)
+        pR = pR + dt*_Jt(a, pR)*(fR - pR)
+
+        if i >= burn_in_steps:
+            kappa = _kappa(a, pR)
+            sum_kappa += kappa
+            sum_AU += fU*kappa
+            sum_fU += fU
+            n_avg += 1
+
+    return dict(fU=sum_fU/n_avg, kappa=sum_kappa/n_avg, A_U=sum_AU/n_avg)
+
+
+def measure_and_plot_shared_budget_fU_driven(n_cells=300, tau_fU=0.3, fU_cv=0.3, dt=1e-3, T=30.0,
+                                              burn_in_frac=0.3, out_dir=None, save=True):
+    """f_U-driven shared-budget variant of measure_and_plot_shared_budget."""
+    results = {
+        fU0: simulate_population_shared_budget_fU_driven(fU0, n_cells=n_cells, tau_fU=tau_fU,
+                                                          fU_cv=fU_cv, dt=dt, T=T,
+                                                          burn_in_frac=burn_in_frac)
+        for fU0 in FUS
+    }
+    title = (f"Shared budget ($f_U$-driven): within-strain vs. population-level $A_U$-$\\kappa$ relation\n"
+             rf"($\tau_{{fU}}$={tau_fU}, CV($f_U$)={fU_cv}); large dots = simulated population means")
+    _plot_AU_kappa_clouds(results, FUS, COLOURS, title,
+                           f"shared_budget_fU_driven_tau{tau_fU}_cv{fU_cv}.png", save, out_dir)
+
+
 def sweep_tau_fU(tau_fU_values=None, fU0_list=None, n_cells=200, fU_cv=0.3,
                   dt=1e-3, T=20.0, burn_in_frac=0.3, out_dir=None, save=True,
                   fname="tau_fU_sweep.png"):

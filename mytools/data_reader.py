@@ -10,6 +10,7 @@ LI1, LI2, LI3 = "Li1", "Li2", "Li3"
 INDEX = "cell_index"
 MOTHER_INDEX = "m_cell_index"
 GR = "growth_rate"
+TD = "Td"
 # endregion
 
 # Standard_Name: [possible names in input] - updated regularly.
@@ -20,7 +21,8 @@ SOURCE_DICT = {
     LC: ["Lc", "LcAuto", "Vc"],
     LD: ["Ld", "Ldiv", "Vd"],
     LN: ["Ln", "Vn"],
-    GR: ["mu"]
+    GR: ["mu"],
+    TD: ["Td","T_div"]
 }
 BASIC_LI_LIST = ["Li", "Vi", "Lri"]
 LI_SOURCE_DICT = {f"{LI}{i}": [f"{item}{i}" for item in BASIC_LI_LIST] +

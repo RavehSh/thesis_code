@@ -191,10 +191,11 @@ def plot_boxplot_groups(
     :param true_values: optional, same nested shape as distributions_by_group -- a missing
     group, a missing category, or the whole argument may be None; boxes with no known true
     value simply get no reference marker
-    :param x_values: optional {group_label: x position} -- defaults to evenly spaced integer
-    positions in insertion order if omitted. Since x_values can be arbitrary/uneven, choose
-    box_width/box_spacing small enough relative to how close your groups actually are --
-    overlap between groups is not auto-detected.
+    :param x_values: optional {group_label: x position}. If given, the x axis is a normal numeric
+    axis showing these values (group labels are not used as tick labels). If omitted, groups sit
+    at evenly spaced integer positions in insertion order, labeled by group name. Since x_values
+    can be arbitrary/uneven, choose box_width/box_spacing small enough relative to how close your
+    groups actually are -- overlap between groups is not auto-detected.
     :param box_width: width of each individual box
     :param box_spacing: spacing between adjacent boxes within a group (defaults to box_width * 1.1)
     :param ax: existing Axes to draw on (a new figure is created if None)
@@ -238,8 +239,10 @@ def plot_boxplot_groups(
                 show_outliers=show_outliers,
             )
 
-    ax.set_xticks([group_positions[group] for group in group_names])
-    ax.set_xticklabels(group_names)
+    # With explicit x_values the x axis is a normal numeric axis; otherwise label groups by name
+    if x_values is None:
+        ax.set_xticks([group_positions[group] for group in group_names])
+        ax.set_xticklabels(group_names)
     ax.legend()
     return ax
 
@@ -315,9 +318,10 @@ def plot_interval_groups(
     :param true_values: optional, same nested shape as distributions_by_group -- a missing
     group, a missing category, or the whole argument may be None; points with no known true
     value simply get no reference marker
-    :param x_values: optional {group_label: x position} -- defaults to evenly spaced integer
-    positions in insertion order if omitted. Overlap between groups is not auto-detected, so
-    keep point_spacing small relative to how close your groups are.
+    :param x_values: optional {group_label: x position}. If given, the x axis is a normal numeric
+    axis showing these values (group labels are not used as tick labels). If omitted, groups sit
+    at evenly spaced integer positions in insertion order, labeled by group name. Overlap between
+    groups is not auto-detected, so keep point_spacing small relative to how close your groups are.
     :param point_spacing: spacing between adjacent points within a group
     :param ax: existing Axes to draw on (a new figure is created if None)
     :param center: "median" or "mean" - what each point shows
@@ -363,8 +367,10 @@ def plot_interval_groups(
             )
             labeled = True
 
-    ax.set_xticks([group_positions[group] for group in group_names])
-    ax.set_xticklabels(group_names)
+    # With explicit x_values the x axis is a normal numeric axis; otherwise label groups by name
+    if x_values is None:
+        ax.set_xticks([group_positions[group] for group in group_names])
+        ax.set_xticklabels(group_names)
     ax.legend()
     return ax
 

@@ -191,10 +191,11 @@ def plot_boxplot_groups(
     :param true_values: optional, same nested shape as distributions_by_group -- a missing
     group, a missing category, or the whole argument may be None; boxes with no known true
     value simply get no reference marker
-    :param x_values: optional {group_label: x position} -- defaults to evenly spaced integer
-    positions in insertion order if omitted. Since x_values can be arbitrary/uneven, choose
-    box_width/box_spacing small enough relative to how close your groups actually are --
-    overlap between groups is not auto-detected.
+    :param x_values: optional {group_label: x position}. If given, the x axis is a normal numeric
+    axis showing these values (group labels are not used as tick labels). If omitted, groups sit
+    at evenly spaced integer positions in insertion order, labeled by group name. Since x_values
+    can be arbitrary/uneven, choose box_width/box_spacing small enough relative to how close your
+    groups actually are -- overlap between groups is not auto-detected.
     :param box_width: width of each individual box
     :param box_spacing: spacing between adjacent boxes within a group (defaults to box_width * 1.1)
     :param ax: existing Axes to draw on (a new figure is created if None)
@@ -238,8 +239,138 @@ def plot_boxplot_groups(
                 show_outliers=show_outliers,
             )
 
-    ax.set_xticks([group_positions[group] for group in group_names])
-    ax.set_xticklabels(group_names)
+    # With explicit x_values the x axis is a normal numeric axis; otherwise label groups by name
+    if x_values is None:
+        ax.set_xticks([group_positions[group] for group in group_names])
+        ax.set_xticklabels(group_names)
+    ax.legend()
+    return ax
+
+
+def plot_interval(
+        distribution,
+        position: float = 0,
+        ax=None,
+        true_value: Optional[float] = None,
+        color: Optional[str] = None,
+        label: Optional[str] = None,
+        center: str = "median",
+        interval: Tuple[float, float] = (2.5, 97.5),
+        capsize: float = 4,
+        marker_size: float = 7,
+        true_value_width: float = 0.15,
+):
+    """
+    Point-with-interval plot of a single bootstrap (or other) distribution: a colored point at
+    the center, with error bars spanning a percentile interval (95% by default).
+    :param distribution: array of samples, e.g. the distribution returned by bootstrap()
+    :param position: x position to draw the point at
+    :param ax: existing Axes to draw on (a new figure is created if None)
+    :param true_value: optional reference value, drawn as a short dashed marker centered on position
+    :param color: optional point/error bar color
+    :param label: optional legend label
+    :param center: "median" or "mean" - what the point shows
+    :param interval: (lower, upper) percentiles of the error bars
+    :param capsize: size of the error bar caps (points)
+    :param marker_size: size of the center point (points)
+    :param true_value_width: total x-width of the true-value marker
+    :return: the Axes drawn on
+    """
+    if ax is None:
+        _, ax = plt.subplots()
+
+    samples = np.asarray(distribution)
+    if center == "median":
+        point = np.median(samples)
+    elif center == "mean":
+        point = np.mean(samples)
+    else:
+        raise ValueError(f"center must be 'median' or 'mean', got {center!r}")
+
+    low, high = np.percentile(samples, interval)
+    ax.errorbar(
+        position, point, yerr=[[point - low], [high - point]],
+        fmt="o", color=color, markersize=marker_size, capsize=capsize, label=label,
+    )
+    if true_value is not None:
+        ax.hlines(
+            true_value, position - true_value_width/2, position + true_value_width/2,
+            colors="black", linestyles="--",
+        )
+    return ax
+
+
+def plot_interval_groups(
+        distributions_by_group: Mapping[str, Mapping[str, np.ndarray]],
+        true_values: Optional[Mapping[str, Mapping[str, float]]] = None,
+        x_values: Optional[Mapping[str, float]] = None,
+        point_spacing: float = 0.2,
+        ax=None,
+        center: str = "median",
+        interval: Tuple[float, float] = (2.5, 97.5),
+):
+    """
+    Grouped interval plot built out of plot_interval - the error-bar counterpart of
+    plot_boxplot_groups: one group of points per dataset, one point per category within each
+    group, colored consistently per category across groups with one legend entry per category.
+
+    :param distributions_by_group: nested dict {group_label: {category_label: distribution}}
+    :param true_values: optional, same nested shape as distributions_by_group -- a missing
+    group, a missing category, or the whole argument may be None; points with no known true
+    value simply get no reference marker
+    :param x_values: optional {group_label: x position}. If given, the x axis is a normal numeric
+    axis showing these values (group labels are not used as tick labels). If omitted, groups sit
+    at evenly spaced integer positions in insertion order, labeled by group name. Overlap between
+    groups is not auto-detected, so keep point_spacing small relative to how close your groups are.
+    :param point_spacing: spacing between adjacent points within a group
+    :param ax: existing Axes to draw on (a new figure is created if None)
+    :param center: "median" or "mean" - what each point shows
+    :param interval: (lower, upper) percentiles of the error bars
+    :return: the Axes drawn on
+    """
+    if ax is None:
+        _, ax = plt.subplots()
+
+    group_names = list(distributions_by_group.keys())
+    category_names = list(next(iter(distributions_by_group.values())).keys())
+    n_categories = len(category_names)
+
+    group_positions = (
+        {group: float(i) for i, group in enumerate(group_names)}
+        if x_values is None
+        else dict(x_values)
+    )
+
+    offsets = (np.arange(n_categories) - (n_categories - 1)/2)*point_spacing
+    colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+
+    for cat_idx, category in enumerate(category_names):
+        color = colors[cat_idx%len(colors)]
+        labeled = False
+        for group in group_names:
+            distribution = distributions_by_group[group].get(category)
+            if distribution is None:
+                continue
+            true_value = None
+            if true_values is not None:
+                true_value = true_values.get(group, {}).get(category)
+            plot_interval(
+                distribution,
+                position=group_positions[group] + offsets[cat_idx],
+                ax=ax,
+                true_value=true_value,
+                color=color,
+                label=None if labeled else category,
+                center=center,
+                interval=interval,
+                true_value_width=point_spacing*0.8,
+            )
+            labeled = True
+
+    # With explicit x_values the x axis is a normal numeric axis; otherwise label groups by name
+    if x_values is None:
+        ax.set_xticks([group_positions[group] for group in group_names])
+        ax.set_xticklabels(group_names)
     ax.legend()
     return ax
 

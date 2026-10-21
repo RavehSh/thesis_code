@@ -1,0 +1,190 @@
+"""
+Main figures of the size-regulation results chapter (bootstrapped correlations / regression slopes).
+
+Run everything:    python size_regulation_graphs.py
+Run one figure:    python size_regulation_graphs.py --only fig_3
+"""
+import argparse
+from pathlib import Path
+from typing import Callable, Dict, List, NamedTuple
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+from mytools.data_reader import (LB, LC, LD, LI1, GR, rename_df_cols, from_file, add_mother_data)
+from mytools.statistics import bootstrap, plot_interval_groups
+
+# plt.style.use('seaborn-v0_8-pastel')
+# region configuration
+INCLUDE_MUTANTS = True  # set to True to add the mut_before / mut_after datasets to every figure
+N_ITER = 1000
+SEED = 0
+
+ROOT = Path(__file__).resolve().parent
+DATA_PATH = ROOT / "data" / "Jaan_9Exp.xlsx"
+MUTANT_FILES = {
+    "mut_before": ROOT / "data" / "2. JM276Before.txt",
+    "mut_after": ROOT / "data" / "2. JM276After.txt",
+}
+OUT_DIR = ROOT / "out" / "size_regulation" / "with_mutants"
+
+MOTHER = "_mother"
+LD_MOTHER = LD + MOTHER
+LC_MOTHER = LC + MOTHER
+GROWTH_RATE_LABEL = "Growth rate [1/h]"
+# endregion
+
+
+# region statistics
+def corr(x, y):
+    return np.corrcoef(x, y)[0, 1]
+
+
+def partial_corr(x, y, z):
+    """Correlation of x and y after regressing z out of both (r_xy|z)."""
+    r_xy, r_xz, r_yz = corr(x, y), corr(x, z),  corr(y, z)
+    return (r_xy - r_xz*r_yz)/np.sqrt((1 - r_xz**2)*(1 - r_yz**2))
+
+
+def slope(x, y):
+    """Least-squares coefficient of y = a*x + b."""
+    return np.cov(x, y, bias=True)[0, 1]/np.var(x)
+
+
+class Stat(NamedTuple):
+    label: str  # legend label
+    source: str  # "cells" (all cells) or "mothers" (cells with known mother)
+    columns: List[str]  # columns passed to f, in order
+    f: Callable
+
+
+STATS: Dict[str, Stat] = {
+    "r_LB_LD": Stat(r"$r(L_B,L_D)$", "cells", [LB, LD], corr),
+    "r_LB_LD|LC": Stat(r"$r(L_B,L_D|L_C)$", "cells", [LB, LD, LC], partial_corr),
+    "r_LI1_LD": Stat(r"$r(L_{I1},L_D)$", "cells", [LI1, LD], corr),
+    "r_LI1_LD|LC": Stat(r"$r(L_{I1},L_D|L_C)$", "cells", [LI1, LD, LC], partial_corr),
+    "r_LC_LC_mother": Stat(r"$r(L_C,L_C^{mother})$", "mothers", [LC, LC_MOTHER], corr),
+    "r_LD_LD_mother": Stat(r"$r(L_D,L_D^{mother})$", "mothers", [LD, LD_MOTHER], corr),
+    "r_LC_LC_mother|LB": Stat(r"$r(L_C,L_C^{mother}|L_B)$", "mothers", [LC, LC_MOTHER, LB], partial_corr),
+    "slope_LC_LD": Stat(r"slope of $L_D$ on $L_C$", "cells", [LC, LD], slope),
+}
+# endregion
+
+
+# region data
+class Data(NamedTuple):
+    cells: Dict[str, pd.DataFrame]
+    mothers: Dict[str, pd.DataFrame]
+    growth_rates: Dict[str, float]
+
+
+_data_cache = None
+
+
+def load_data() -> Data:
+    """Load all datasets once (the mutants only if INCLUDE_MUTANTS)."""
+    global _data_cache
+    if _data_cache is None:
+        raw = pd.read_excel(DATA_PATH, None)
+        cells = {name: rename_df_cols(df) for name, df in raw.items()}
+        if INCLUDE_MUTANTS:
+            for name, path in MUTANT_FILES.items():
+                cells[name] = from_file(str(path), sep="\t")
+
+        mothers = {name: add_mother_data(df, filter_missing_mother=True, mother_columns=[LB, LC, LD])
+                   for name, df in cells.items()}
+        growth_rates = {name: df[GR].mean()*60 for name, df in mothers.items()}
+        _data_cache = Data(cells, mothers, growth_rates)
+    return _data_cache
+
+
+# endregion
+
+
+# region bootstrap
+def bootstrap_stat(stat: Stat, n_iter: int = N_ITER, seed: int = SEED) -> Dict[str, np.ndarray]:
+    """Bootstrap distribution of one statistic for every dataset that has the required columns."""
+    dfs = getattr(load_data(), stat.source)
+    distributions = {}
+    for name, df in dfs.items():
+        if not set(stat.columns) <= set(df.columns):
+            continue  # e.g. no LI1 in the mutant files
+        arrays = [df[col] for col in stat.columns]
+        _, distributions[name] = bootstrap(
+            [pd.concat(arrays, axis=1).dropna()[col].to_numpy() for col in stat.columns],
+            f=stat.f, n_iter=n_iter, random_state=seed)
+    return distributions
+
+
+def load_results(*stat_names: str, n_iter: int = N_ITER, seed: int = SEED):
+    """Nested dict {dataset: {legend label: distribution}} - the input format of plot_interval_groups."""
+    per_stat = {s: bootstrap_stat(STATS[s], n_iter, seed) for s in stat_names}
+    datasets = [d for d in per_stat[stat_names[0]]
+                if all(d in per_stat[s] for s in stat_names)]  # only datasets present in every statistic
+    return {d: {STATS[s].label: per_stat[s][d] for s in stat_names} for d in datasets}
+
+
+# endregion
+
+
+# region figures
+def _interval_figure(stat_names, title, ylabel, filename, reference_line=None):
+    results = load_results(*stat_names)
+    growth_rates = {d: load_data().growth_rates[d] for d in results}
+
+    fig, ax = plt.subplots(figsize=(8, 5))
+    plot_interval_groups(results, x_values=growth_rates, point_spacing=0.005, ax=ax)
+    if reference_line is not None:
+        ax.axhline(reference_line, linestyle="--", color="black", linewidth=1)
+    ax.set_xlabel(GROWTH_RATE_LABEL)
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+    fig.tight_layout()
+
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    fig.savefig(OUT_DIR / f"{filename}.png", dpi=200)
+    plt.close(fig)
+
+
+def fig_1():
+    _interval_figure(["r_LB_LD", "r_LB_LD|LC"], "Birth-to-division correlation", "Correlation",
+                     "fig_1_LB_LD", reference_line=0.0)
+
+
+def fig_2():
+    _interval_figure(["r_LI1_LD", "r_LI1_LD|LC"], "Initiation-to-division correlation", "Correlation",
+                     "fig_2_LI1_LD", reference_line=0.0)
+
+
+def fig_3():
+    _interval_figure(["r_LC_LC_mother","r_LD_LD_mother"], "Mother-daughter correlation", "Correlation",
+                     "fig_3_LC_mother", reference_line=0.5)
+
+
+def fig_4():
+    _interval_figure(["r_LC_LC_mother|LB"], "Mother-daughter correlation of $L_C$, conditioned on $L_B$",
+                     "Correlation", "fig_4_LC_mother_given_LB", reference_line=0.0)
+
+
+def fig_5():
+    _interval_figure(["slope_LC_LD"], r"Regression coefficient of $L_D$ on $L_C$", "Slope",
+                     "fig_5_slope_LC_LD", reference_line=1.0)
+
+
+FIGURES = {f.__name__: f for f in (fig_1, fig_2, fig_3, fig_4, fig_5)}
+# endregion
+
+
+def generate_all(only=None):
+    for name, fig in FIGURES.items():
+        if only is None or name in only:
+            print(f"{name}...")
+            fig()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    parser.add_argument("--only", nargs="+", choices=list(FIGURES), help="figures to generate (default: all)")
+    args = parser.parse_args()
+    generate_all(args.only)

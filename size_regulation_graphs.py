@@ -32,6 +32,8 @@ OUT_DIR = ROOT / "out" / "size_regulation" / "with_mutants"
 MOTHER = "_mother"
 LD_MOTHER = LD + MOTHER
 LC_MOTHER = LC + MOTHER
+LI1_MOTHER = LI1 + MOTHER
+BCDI_COLUMNS = [LB, LI1, LC, LD, LD_MOTHER, LI1_MOTHER]  # argument order of the BCDI estimators
 GROWTH_RATE_LABEL = "Growth rate [1/h]"
 # endregion
 
@@ -52,6 +54,42 @@ def slope(x, y):
     return np.cov(x, y, bias=True)[0, 1]/np.var(x)
 
 
+def bcd_a_cycle(b, c, d, d_mother):
+    """BCD model prediction for the same-event correlation between consecutive cycles: product of the
+    path coefficients a_BC * a_CD * a_DB, each estimated by a simple regression."""
+    return slope(b, c)*slope(c, d)*slope(d_mother, b)
+
+
+def bcdi_parameters(b, i, c, d, d_mother, i_mother):
+    """Wright-method quantities of the BCDI model, with path coefficients estimated from regressions on parents:
+    C ~ B + I (a_BC, a_IC), D ~ C (a_CD), B ~ mother's D (a_DB), I ~ mother's I (a_II).
+    Returns a_cycle, alpha (the extra term of r(C,C)) and a_CD in the normalized graph."""
+    (a_bc, a_ic, _), *_ = np.linalg.lstsq(np.column_stack([b, i, np.ones_like(b)]), c, rcond=None)
+    a_cd, a_db, a_ii = slope(c, d), slope(d_mother, b), slope(i_mother, i)
+    a_cycle = a_bc*a_cd*a_db
+    alpha = a_ic**2*a_ii/(1 - a_ii*a_cycle)*np.var(i)/np.var(c)
+    return a_cycle, alpha, a_cd*np.std(c)/np.std(d)
+
+
+def bcdi_r_cc(b, i, c, d, d_mother, i_mother):
+    a_cycle, alpha, _ = bcdi_parameters(b, i, c, d, d_mother, i_mother)
+    return a_cycle + alpha
+
+
+def bcdi_r_dd(b, i, c, d, d_mother, i_mother):
+    a_cycle, alpha, a_cd_norm = bcdi_parameters(b, i, c, d, d_mother, i_mother)
+    return a_cycle + a_cd_norm**2*alpha
+
+
+def bcdi_r_cc_minus_r_dd(b, i, c, d, d_mother, i_mother):
+    _, alpha, a_cd_norm = bcdi_parameters(b, i, c, d, d_mother, i_mother)
+    return alpha*(1 - a_cd_norm**2)
+
+
+def observed_r_cc_minus_r_dd(c, c_mother, d, d_mother):
+    return corr(c, c_mother) - corr(d, d_mother)
+
+
 class Stat(NamedTuple):
     label: str  # legend label
     source: str  # "cells" (all cells) or "mothers" (cells with known mother)
@@ -68,6 +106,13 @@ STATS: Dict[str, Stat] = {
     "r_LD_LD_mother": Stat(r"$r(L_D,L_D^{mother})$", "mothers", [LD, LD_MOTHER], corr),
     "r_LC_LC_mother|LB": Stat(r"$r(L_C,L_C^{mother}|L_B)$", "mothers", [LC, LC_MOTHER, LB], partial_corr),
     "slope_LC_LD": Stat(r"slope of $L_D$ on $L_C$", "cells", [LC, LD], slope),
+    "pred_r_CC_BCD": Stat("BCD prediction", "mothers", [LB, LC, LD, LD_MOTHER], bcd_a_cycle),
+    "pred_r_DD_BCD": Stat("BCD prediction", "mothers", [LB, LC, LD, LD_MOTHER], bcd_a_cycle),
+    "pred_r_CC_BCDI": Stat("BCDI prediction", "mothers", BCDI_COLUMNS, bcdi_r_cc),
+    "pred_r_DD_BCDI": Stat("BCDI prediction", "mothers", BCDI_COLUMNS, bcdi_r_dd),
+    "r_CC_minus_r_DD": Stat(r"observed $r(L_C,L_C^{mother})-r(L_D,L_D^{mother})$", "mothers",
+                            [LC, LC_MOTHER, LD, LD_MOTHER], observed_r_cc_minus_r_dd),
+    "pred_r_CC_minus_r_DD_BCDI": Stat("BCDI prediction", "mothers", BCDI_COLUMNS, bcdi_r_cc_minus_r_dd),
 }
 # endregion
 
@@ -92,8 +137,9 @@ def load_data() -> Data:
             for name, path in MUTANT_FILES.items():
                 cells[name] = from_file(str(path), sep="\t")
 
-        mothers = {name: add_mother_data(df, filter_missing_mother=True, mother_columns=[LB, LC, LD])
-                   for name, df in cells.items()}
+        mothers = {name: add_mother_data(df, filter_missing_mother=True,
+                                         mother_columns=[LB, LC, LD] + ([LI1] if LI1 in df.columns else []))
+                   for name, df in cells.items()}  # the mutant files have no LI1
         growth_rates = {name: df[GR].mean()*60 for name, df in mothers.items()}
         _data_cache = Data(cells, mothers, growth_rates)
     return _data_cache
@@ -172,7 +218,25 @@ def fig_5():
                      "fig_5_slope_LC_LD", reference_line=1.0)
 
 
-FIGURES = {f.__name__: f for f in (fig_1, fig_2, fig_3, fig_4, fig_5)}
+def fig_6():
+    _interval_figure(["r_LC_LC_mother", "pred_r_CC_BCD", "pred_r_CC_BCDI"],
+                     "Constriction-to-constriction correlation: data vs. models", "Correlation",
+                     "fig_6_CC_model_vs_data")
+
+
+def fig_7():
+    _interval_figure(["r_LD_LD_mother", "pred_r_DD_BCD", "pred_r_DD_BCDI"],
+                     "Division-to-division correlation: data vs. models", "Correlation",
+                     "fig_7_DD_model_vs_data")
+
+
+def fig_8():
+    _interval_figure(["r_CC_minus_r_DD", "pred_r_CC_minus_r_DD_BCDI"],
+                     r"$r(L_C,L_C^{mother})-r(L_D,L_D^{mother})$: data vs. BCDI", "Correlation difference",
+                     "fig_8_CC_minus_DD_model_vs_data", reference_line=0.0)
+
+
+FIGURES = {f.__name__: f for f in (fig_1, fig_2, fig_3, fig_4, fig_5, fig_6, fig_7, fig_8)}
 # endregion
 
 

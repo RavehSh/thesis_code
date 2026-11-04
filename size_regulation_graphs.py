@@ -17,20 +17,20 @@ from mytools.statistics import bootstrap, plot_interval_groups
 
 # plt.style.use('seaborn-v0_8-pastel')
 # region configuration
-INCLUDE_MUTANTS = True  # set to True to add the mut_before / mut_after datasets to every figure
+INCLUDE_MUTANTS = False  # set to True to add the mut_before / mut_after datasets to every figure
 CONSTRICTION = LN  # constriction length used as L_C: LN (fluorescence-based) or LC_PHASE (phase-contrast-based)
 LC = CONSTRICTION
 N_ITER = 1000
 SEED = 0
 
 ROOT = Path(__file__).resolve().parent
-DATA_PATH = ROOT / "data" / "Jaan_9Exp.xlsx"
+DATA_PATH = ROOT / "data" / "Jaan_8Exp_new.xlsx"
 MUTANT_FILES = {
     "mut_before": ROOT / "data" / "2. JM276Before.txt",
     "mut_after": ROOT / "data" / "2. JM276After.txt",
 }
-OUT_DIR = ROOT / "out" / "size_regulation" / ("with_mutants" if CONSTRICTION == LC_PHASE
-                                               else f"with_mutants_{CONSTRICTION}")  # "with_mutants" = the phase-based L_C figures
+DIR_NAME=CONSTRICTION + ("_with_mutants" if INCLUDE_MUTANTS else "")
+OUT_DIR = ROOT / "out" / "size_regulation" / DIR_NAME
 
 MOTHER = "_mother"
 LD_MOTHER = LD + MOTHER
@@ -126,8 +126,8 @@ class Stat(NamedTuple):
 STATS: Dict[str, Stat] = {
     "r_LB_LD": Stat(r"$r(L_B,L_D)$", "cells", [LB, LD], corr),
     "r_LB_LD|LC": Stat(r"$r(L_B,L_D|L_C)$", "cells", [LB, LD, LC], partial_corr),
-    "r_LI1_LD": Stat(r"$r(L_{I1},L_D)$", "cells", [LI1, LD], corr),
-    "r_LI1_LD|LC": Stat(r"$r(L_{I1},L_D|L_C)$", "cells", [LI1, LD, LC], partial_corr),
+    "r_LI1_LD": Stat(r"$r(L_{I},L_D)$", "cells", [LI1, LD], corr),
+    "r_LI1_LD|LC": Stat(r"$r(L_{I},L_D|L_C)$", "cells", [LI1, LD, LC], partial_corr),
     "r_LB_LB_mother": Stat(r"$r(L_B,L_B^{mother})$", "mothers", [LB, LB_MOTHER], corr),
     "r_LC_LC_mother": Stat(r"$r(L_C,L_C^{mother})$", "mothers", [LC, LC_MOTHER], corr),
     "r_LD_LD_mother": Stat(r"$r(L_D,L_D^{mother})$", "mothers", [LD, LD_MOTHER], corr),
@@ -214,7 +214,7 @@ def _interval_figure(stat_names, title, ylabel, filename, reference_line=None, r
     growth_rates = {d: load_data().growth_rates[d] for d in results}
 
     fig, ax = plt.subplots(figsize=(8, 5))
-    plot_interval_groups(results, x_values=growth_rates, point_spacing=0.005, ax=ax)
+    plot_interval_groups(results, x_values=growth_rates, point_spacing=0.0, ax=ax)
     if reference_line is not None:
         line = ax.axhline(reference_line, linestyle="--", color="black", linewidth=1, label=reference_label)
         if reference_label is not None:  # add the line to the legend that plot_interval_groups already drew

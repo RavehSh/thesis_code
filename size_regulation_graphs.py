@@ -12,12 +12,14 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from mytools.data_reader import (LB, LC, LD, LI1, GR, rename_df_cols, from_file, add_mother_data)
+from mytools.data_reader import (LB, LC as LC_PHASE, LN, LD, LI1, GR, rename_df_cols, from_file, add_mother_data)
 from mytools.statistics import bootstrap, plot_interval_groups
 
 # plt.style.use('seaborn-v0_8-pastel')
 # region configuration
 INCLUDE_MUTANTS = True  # set to True to add the mut_before / mut_after datasets to every figure
+CONSTRICTION = LN  # constriction length used as L_C: LN (fluorescence-based) or LC_PHASE (phase-contrast-based)
+LC = CONSTRICTION
 N_ITER = 1000
 SEED = 0
 
@@ -27,13 +29,16 @@ MUTANT_FILES = {
     "mut_before": ROOT / "data" / "2. JM276Before.txt",
     "mut_after": ROOT / "data" / "2. JM276After.txt",
 }
-OUT_DIR = ROOT / "out" / "size_regulation" / "with_mutants"
+OUT_DIR = ROOT / "out" / "size_regulation" / ("with_mutants" if CONSTRICTION == LC_PHASE
+                                               else f"with_mutants_{CONSTRICTION}")  # "with_mutants" = the phase-based L_C figures
 
 MOTHER = "_mother"
 LD_MOTHER = LD + MOTHER
 LC_MOTHER = LC + MOTHER
 LI1_MOTHER = LI1 + MOTHER
+LB_MOTHER = LB + MOTHER
 BCDI_COLUMNS = [LB, LI1, LC, LD, LD_MOTHER, LI1_MOTHER]  # argument order of the BCDI estimators
+BCDI_CM_COLUMNS = BCDI_COLUMNS + [LC_MOTHER]  # ... with the mother's L_C, for comparing with r(L_C, L_C^mother)
 GROWTH_RATE_LABEL = "Growth rate [1/h]"
 # endregion
 
@@ -90,6 +95,27 @@ def observed_r_cc_minus_r_dd(c, c_mother, d, d_mother):
     return corr(c, c_mother) - corr(d, d_mother)
 
 
+# Prediction minus observation, computed on the same resample (so the sampling noise shared by the two cancels)
+def diff_r_cc_bcd(b, c, d, d_mother, c_mother):
+    return bcd_a_cycle(b, c, d, d_mother) - corr(c, c_mother)
+
+
+def diff_r_dd_bcd(b, c, d, d_mother):
+    return bcd_a_cycle(b, c, d, d_mother) - corr(d, d_mother)
+
+
+def diff_r_cc_bcdi(b, i, c, d, d_mother, i_mother, c_mother):
+    return bcdi_r_cc(b, i, c, d, d_mother, i_mother) - corr(c, c_mother)
+
+
+def diff_r_dd_bcdi(b, i, c, d, d_mother, i_mother):
+    return bcdi_r_dd(b, i, c, d, d_mother, i_mother) - corr(d, d_mother)
+
+
+def diff_gap_bcdi(b, i, c, d, d_mother, i_mother, c_mother):
+    return bcdi_r_cc_minus_r_dd(b, i, c, d, d_mother, i_mother) - observed_r_cc_minus_r_dd(c, c_mother, d, d_mother)
+
+
 class Stat(NamedTuple):
     label: str  # legend label
     source: str  # "cells" (all cells) or "mothers" (cells with known mother)
@@ -102,6 +128,7 @@ STATS: Dict[str, Stat] = {
     "r_LB_LD|LC": Stat(r"$r(L_B,L_D|L_C)$", "cells", [LB, LD, LC], partial_corr),
     "r_LI1_LD": Stat(r"$r(L_{I1},L_D)$", "cells", [LI1, LD], corr),
     "r_LI1_LD|LC": Stat(r"$r(L_{I1},L_D|L_C)$", "cells", [LI1, LD, LC], partial_corr),
+    "r_LB_LB_mother": Stat(r"$r(L_B,L_B^{mother})$", "mothers", [LB, LB_MOTHER], corr),
     "r_LC_LC_mother": Stat(r"$r(L_C,L_C^{mother})$", "mothers", [LC, LC_MOTHER], corr),
     "r_LD_LD_mother": Stat(r"$r(L_D,L_D^{mother})$", "mothers", [LD, LD_MOTHER], corr),
     "r_LC_LC_mother|LB": Stat(r"$r(L_C,L_C^{mother}|L_B)$", "mothers", [LC, LC_MOTHER, LB], partial_corr),
@@ -113,6 +140,11 @@ STATS: Dict[str, Stat] = {
     "r_CC_minus_r_DD": Stat(r"observed $r(L_C,L_C^{mother})-r(L_D,L_D^{mother})$", "mothers",
                             [LC, LC_MOTHER, LD, LD_MOTHER], observed_r_cc_minus_r_dd),
     "pred_r_CC_minus_r_DD_BCDI": Stat("BCDI prediction", "mothers", BCDI_COLUMNS, bcdi_r_cc_minus_r_dd),
+    "diff_r_CC_BCD": Stat("BCD", "mothers", [LB, LC, LD, LD_MOTHER, LC_MOTHER], diff_r_cc_bcd),
+    "diff_r_DD_BCD": Stat("BCD", "mothers", [LB, LC, LD, LD_MOTHER], diff_r_dd_bcd),
+    "diff_r_CC_BCDI": Stat("BCDI", "mothers", BCDI_CM_COLUMNS, diff_r_cc_bcdi),
+    "diff_r_DD_BCDI": Stat("BCDI", "mothers", BCDI_COLUMNS, diff_r_dd_bcdi),
+    "diff_gap_BCDI": Stat("BCDI", "mothers", BCDI_CM_COLUMNS, diff_gap_bcdi),
 }
 # endregion
 
@@ -135,12 +167,14 @@ def load_data() -> Data:
         cells = {name: rename_df_cols(df) for name, df in raw.items()}
         if INCLUDE_MUTANTS:
             for name, path in MUTANT_FILES.items():
-                cells[name] = from_file(str(path), sep="\t")
+                mutant = from_file(str(path), sep="\t")
+                if LC in mutant.columns:  # the mutant files have no fluorescence-based constriction (Ln)
+                    cells[name] = mutant
 
         mothers = {name: add_mother_data(df, filter_missing_mother=True,
                                          mother_columns=[LB, LC, LD] + ([LI1] if LI1 in df.columns else []))
                    for name, df in cells.items()}  # the mutant files have no LI1
-        growth_rates = {name: df[GR].mean()*60 for name, df in mothers.items()}
+        growth_rates = {name: cells[name][GR].mean()*60 for name in mothers}  # over all cells, not only those with a mother
         _data_cache = Data(cells, mothers, growth_rates)
     return _data_cache
 
@@ -175,14 +209,18 @@ def load_results(*stat_names: str, n_iter: int = N_ITER, seed: int = SEED):
 
 
 # region figures
-def _interval_figure(stat_names, title, ylabel, filename, reference_line=None):
+def _interval_figure(stat_names, title, ylabel, filename, reference_line=None, reference_label=None):
     results = load_results(*stat_names)
     growth_rates = {d: load_data().growth_rates[d] for d in results}
 
     fig, ax = plt.subplots(figsize=(8, 5))
     plot_interval_groups(results, x_values=growth_rates, point_spacing=0.005, ax=ax)
     if reference_line is not None:
-        ax.axhline(reference_line, linestyle="--", color="black", linewidth=1)
+        line = ax.axhline(reference_line, linestyle="--", color="black", linewidth=1, label=reference_label)
+        if reference_label is not None:  # add the line to the legend that plot_interval_groups already drew
+            entries = [(h, l) for h, l in zip(*ax.get_legend_handles_labels()) if h is not line]
+            handles, labels = zip(*entries, (line, reference_label))  # the reference line goes last
+            ax.legend(handles, labels)
     ax.set_xlabel(GROWTH_RATE_LABEL)
     ax.set_ylabel(ylabel)
     ax.set_title(title)
@@ -233,10 +271,34 @@ def fig_7():
 def fig_8():
     _interval_figure(["r_CC_minus_r_DD", "pred_r_CC_minus_r_DD_BCDI"],
                      r"$r(L_C,L_C^{mother})-r(L_D,L_D^{mother})$: data vs. BCDI", "Correlation difference",
-                     "fig_8_CC_minus_DD_model_vs_data", reference_line=0.0)
+                     "fig_8_CC_minus_DD_model_vs_data", reference_line=0.0, reference_label="BCD prediction")
 
 
-FIGURES = {f.__name__: f for f in (fig_1, fig_2, fig_3, fig_4, fig_5, fig_6, fig_7, fig_8)}
+def fig_9():
+    _interval_figure(["diff_r_CC_BCD", "diff_r_CC_BCDI"],
+                     "Constriction-to-constriction correlation: predicted - observed", "Predicted - observed",
+                     "fig_9_CC_prediction_error", reference_line=0.0)
+
+
+def fig_10():
+    _interval_figure(["diff_r_DD_BCD", "diff_r_DD_BCDI"],
+                     "Division-to-division correlation: predicted - observed", "Predicted - observed",
+                     "fig_10_DD_prediction_error", reference_line=0.0)
+
+
+def fig_11():
+    _interval_figure(["diff_gap_BCDI"],
+                     r"Gap $r(L_C,L_C^{mother})-r(L_D,L_D^{mother})$: predicted - observed", "Predicted - observed",
+                     "fig_11_gap_prediction_error", reference_line=0.0)
+
+
+def fig_12():
+    _interval_figure(["r_LB_LB_mother", "r_LC_LC_mother", "r_LD_LD_mother"], "Mother-daughter correlation",
+                     "Correlation", "fig_12_LB_LC_LD_mother", reference_line=0.5)
+
+
+FIGURES = {f.__name__: f for f in (fig_1, fig_2, fig_3, fig_4, fig_5, fig_6, fig_7, fig_8, fig_9, fig_10, fig_11,
+                                   fig_12)}
 # endregion
 
 

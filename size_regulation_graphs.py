@@ -54,6 +54,13 @@ def partial_corr(x, y, z):
     return (r_xy - r_xz*r_yz)/np.sqrt((1 - r_xz**2)*(1 - r_yz**2))
 
 
+def partial_corr2(x, y, z1, z2):
+    """Correlation of x and y after regressing both z1 and z2 out of both (r_xy|z1,z2): the partial correlation
+    given z1, further conditioned on z2."""
+    r_xy, r_xz2, r_yz2 = partial_corr(x, y, z1), partial_corr(x, z2, z1), partial_corr(y, z2, z1)
+    return (r_xy - r_xz2*r_yz2)/np.sqrt((1 - r_xz2**2)*(1 - r_yz2**2))
+
+
 def slope(x, y):
     """Least-squares coefficient of y = a*x + b."""
     return np.cov(x, y, bias=True)[0, 1]/np.var(x)
@@ -132,6 +139,8 @@ STATS: Dict[str, Stat] = {
     "r_LC_LC_mother": Stat(r"$r(L_C,L_C^{mother})$", "mothers", [LC, LC_MOTHER], corr),
     "r_LD_LD_mother": Stat(r"$r(L_D,L_D^{mother})$", "mothers", [LD, LD_MOTHER], corr),
     "r_LC_LC_mother|LB": Stat(r"$r(L_C,L_C^{mother}|L_B)$", "mothers", [LC, LC_MOTHER, LB], partial_corr),
+    "r_LC_LC_mother|LB,LI1": Stat(r"$r(L_C,L_C^{mother}|L_B,L_{I})$", "mothers", [LC, LC_MOTHER, LB, LI1],
+                                  partial_corr2),
     "slope_LC_LD": Stat(r"slope of $L_D$ on $L_C$", "cells", [LC, LD], slope),
     "pred_r_CC_BCD": Stat("BCD prediction", "mothers", [LB, LC, LD, LD_MOTHER], bcd_a_cycle),
     "pred_r_DD_BCD": Stat("BCD prediction", "mothers", [LB, LC, LD, LD_MOTHER], bcd_a_cycle),
@@ -297,8 +306,14 @@ def fig_12():
                      "Correlation", "fig_12_LB_LC_LD_mother", reference_line=0.5)
 
 
+def fig_13():
+    _interval_figure(["r_LC_LC_mother|LB,LI1"],
+                     "Mother-daughter correlation of $L_C$, conditioned on $L_B$ and $L_I$",
+                     "Correlation", "fig_13_LC_mother_given_LB_LI", reference_line=0.0)
+
+
 FIGURES = {f.__name__: f for f in (fig_1, fig_2, fig_3, fig_4, fig_5, fig_6, fig_7, fig_8, fig_9, fig_10, fig_11,
-                                   fig_12)}
+                                   fig_12, fig_13)}
 # endregion
 
 

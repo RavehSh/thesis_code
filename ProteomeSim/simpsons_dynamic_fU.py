@@ -639,8 +639,84 @@ def plot_onset_vs_tau_pR(data=None, sweep_result=None, fU0_list=None, tau_fU_val
     return data
 
 
+def bin_by_activity(A_U, kappa, n_bins=10):
+    """Equal-count binning along the activity axis (as in Garcia-Alcala et al.): sort cells
+    by A_U, split into n_bins groups of (nearly) equal size, and return the per-bin mean
+    A_U and mean kappa."""
+    order = np.argsort(A_U)
+    A_bins = np.array_split(np.asarray(A_U)[order], n_bins)
+    k_bins = np.array_split(np.asarray(kappa)[order], n_bins)
+    return np.array([b.mean() for b in A_bins]), np.array([b.mean() for b in k_bins])
+
+
+def _plot_AU_kappa_binned(results_by_fU0, fU0_list, colours, fname, n_bins=10, out_dir=None):
+    """Binned counterpart of _plot_AU_kappa_clouds (which is left untouched): per strain, only
+    the n_bins equal-count bin means along A_U (joined by a thin line), plus the large
+    black-outlined population-mean marker. Legend r is the correlation of the binned points."""
+    fig, ax = plt.subplots(figsize=(8, 6))
+
+    for fU0, colour in zip(fU0_list, colours):
+        result = results_by_fU0[fU0]
+        A_bin, k_bin = bin_by_activity(result["A_U"], result["kappa"], n_bins)
+        cor = np.corrcoef(A_bin, k_bin)[0, 1]
+        print(f"fU0={fU0}: binned ({n_bins} bins) corr(A_U, kappa) = {cor:.3f}")
+
+        ax.plot(A_bin, k_bin, 'o-', markersize=4, linewidth=1, color=colour,
+                label=f"$f_U$={fU0} (r={cor:.2f})")
+        ax.plot(result["A_U"].mean(), result["kappa"].mean(), 'o', markersize=9,
+                color=colour, markeredgecolor='black', markeredgewidth=1, zorder=5)
+
+    ax.set_xlabel("Gene activity $A_U$")
+    ax.set_ylabel(r"growth rate $\kappa$")
+    ax.legend(fontsize=8)
+    plt.tight_layout()
+
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir/fname
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    print(f"Saved to {path}")
+
+
+def generate_thesis_binned_panels(n_bins=10, n_cells=1000, T=10.0, dt=1e-3, tau_fU=0.3, fU_cv=0.3,
+                                   reuse_cache=True):
+    """Regenerates thesis panels B, C, D with the same settings as thesis_regen_N1000_T10_dt1e-3,
+    but binned along the activity axis; saved with a '_binned' suffix next to the existing
+    figures (which are not overwritten). Simulation results are cached in a temporary pickle so
+    plotting tweaks don't re-simulate; pass reuse_cache=False to re-simulate."""
+    import pickle
+    out_dir = (Path(__file__).resolve().parent.parent / "out" / "Simpsons paradox dynamic fU"
+               / "thesis_regen_N1000_T10_dt1e-3")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    cache_path = out_dir/"binned_panels_data.pkl"
+
+    if reuse_cache and cache_path.exists():
+        with open(cache_path, "rb") as f:
+            panels = pickle.load(f)
+    else:
+        _, pR0_ref = strain_steady_state(FUS[0])
+        sigma_fR_C = 0.5*pR0_ref  # panel C: ~0.182
+        common = dict(n_cells=n_cells, tau_fU=tau_fU, fU_cv=fU_cv, dt=dt, T=T)
+        panels = {
+            "B": {fU0: simulate_population_dynamic_fU(fU0, **common) for fU0 in FUS},
+            "C": {fU0: simulate_population_dynamic_fU(fU0, sigma_fR=sigma_fR_C, **common) for fU0 in FUS},
+            "D": {fU0: simulate_population_shared_budget_fU_driven(fU0, **common) for fU0 in FUS},
+        }
+        with open(cache_path, "wb") as f:
+            pickle.dump(panels, f)
+
+    fnames = {"B": f"implicit_dynamic_fU_tau{tau_fU}_cv{fU_cv}_binned.png",
+              "C": "fR_noise_cloud_sigma0.182_N1000_T10_binned.png",
+              "D": f"shared_budget_fU_driven_tau{tau_fU}_cv{fU_cv}_binned.png"}
+    for panel, results in panels.items():
+        print(f"Panel {panel}")
+        _plot_AU_kappa_binned(results, FUS, COLOURS, fnames[panel], n_bins=n_bins, out_dir=out_dir)
+
+
 def main():
-    measure_and_plot(tau_fU=0.3)
+    generate_thesis_binned_panels()
+    # measure_and_plot(tau_fU=0.3)
 
 
 if __name__ == "__main__":

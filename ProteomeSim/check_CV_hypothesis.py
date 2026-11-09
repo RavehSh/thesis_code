@@ -3,6 +3,7 @@ Simple Monte-Carlo to test my correlation hypothesis.
 namely, based on K ~ kt(a)*(pR-pRmin):
 cor(K,pR0)~ 1/sqrt(1+CV_kt^2/CV_pR^2
 """
+import pickle
 from pathlib import Path
 
 import numpy as np
@@ -404,8 +405,57 @@ def generate_all_row_plots(out_dir=None, fixed_only=False, subtitle = False, sho
             subtitle = subtitle)
 
 
+# Thesis grid layout: panel letters A-H -> ROWS letters. Column 1 (A-D): phi_R as OU;
+# column 2 (E-H): f_R as OU with phi_R relaxing to it. Rows: a-OU, a-ODE, a-ODE+noise, kt mult. OU.
+GRID_ROW_LETTERS = [["B", "C0", "C", "G2"], ["F", "D", "E", "G"]]
+
+
+def plot_cv_cor_grid(save_path=None, reuse_cache=True):
+    """One 4x2 figure of all thesis panels (fixed-CV definition, no titles).
+    Columns share the x axis, rows share the y axis.
+    Simulation results are cached (temporary pickle next to the figure) so styling
+    tweaks don't re-run the ~6 min simulation; pass reuse_cache=False to re-simulate."""
+    out_dir = Path(__file__).resolve().parent.parent / "out" / "pR-growth rate CV hypothesis"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    cache_path = out_dir / "cv_cor_grid_data.pkl"
+
+    rows_by_letter = {r["letter"]: r for r in ROWS}
+    if reuse_cache and cache_path.exists():
+        with open(cache_path, "rb") as f:
+            results = pickle.load(f)
+    else:
+        results = {letter: measure_cv_cor_for_row(rows_by_letter[letter])[1:]  # (cv_fixed, measured)
+                   for letters in GRID_ROW_LETTERS for letter in letters}
+        with open(cache_path, "wb") as f:
+            pickle.dump(results, f)
+
+    fig, axes = plt.subplots(4, 2, figsize=(10, 10), sharex="col", sharey="row")
+
+    for col, letters in enumerate(GRID_ROW_LETTERS):
+        for row_idx, row_letter in enumerate(letters):
+            ax = axes[row_idx, col]
+            cv_fixed, measured = results[row_letter]
+            cv_cont, predicted = get_cv_cor_prediction_xy(cv_fixed)
+            ax.plot(cv_fixed, measured, '.', color='black', label="simulated")
+            ax.plot(cv_cont, predicted, color='red', label="model")
+            ax.set_xlim([0, XLIM])
+            if col == 0:
+                ax.set_ylabel(r"corr($\kappa$,$\phi_R$)")
+            if row_idx == 3:
+                ax.set_xlabel(r'CV ratio ($CV_{k_t}$/$CV_{\phi_R-\phi_{R,\min}}$)')
+
+    axes[0, 0].legend(loc="upper right")  # panel A: empty upper-right region
+    plt.tight_layout(h_pad=0.4, w_pad=0.6)  # tight tiles
+    if save_path is None:
+        save_path = out_dir / "cv_cor_grid.png"
+    fig.savefig(save_path, dpi=300)
+    plt.close(fig)
+    return save_path
+
+
 def main():
-    generate_all_row_plots(fixed_only=True)
+    plot_cv_cor_grid()
+    # generate_all_row_plots(fixed_only=True)
     # plot_phase_change(row_letter="C0",)
 
 

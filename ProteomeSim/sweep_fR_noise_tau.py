@@ -1,7 +1,6 @@
 """Sweep sigma_fR x tau_fR for model 2 (panel C) at two strains, to see whether f_R noise alone can
 approach the data's growth-rate CV (per cell cycle ~0.23-0.27). Run from ProteomeSim/. Cached."""
 import pickle
-import numpy as np
 import pandas as pd
 from alcala_variance import simulate_stats, model_row, load_data, median_cell_cycle_hours, OUT_DIR
 

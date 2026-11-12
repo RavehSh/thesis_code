@@ -113,6 +113,7 @@ However, no clean "clip-free but still informative" regime exists to fully isola
 - `alcala_variance.py`: within-strain CV of growth rate and activity, and their correlation, in the MG_pPro* data vs simulated panels B-D, at instantaneous / cell-cycle / lineage averaging. The model simulation is reimplemented there (supports `tau_fR` and clip tracking). Outputs: `../out/alcala variance/`.
 - `alcala_autocorr.py`: data correlation times (kappa ~ 1 h, A ~ 0.5 h), the basis for tau_fR = 1 h.
 - `sweep_fR_noise_tau.py`, `calibrated_panel_C.py`, `fR_noise_range.py`: model 2 (independent f_R noise) over sigma_fR and tau_fR. Finding: at fixed CV_U = 0.3, r is set by CV(kappa) and crosses zero at CV(kappa) ~ 0.015-0.13 depending on fU0; at the data's CV(kappa) the model's r is above the data's.
+- `fR_formula_vs_sim.py`: linear-theory r(CV_kappa) (thesis appendix) vs the cached model 2 sweep (`fR_range_table.csv`); elasticity eps from the steady-state derivative of kappa wrt f_U, CV_U from the cell-cycle window. Imports `window_cv`/`TAU_U` from `cv_formula_check.py` (the older, self-calibrated-eps variant). Output: `formula_vs_sim_v1.png`.
 - Gotcha: a PNG open in a viewer is locked on Windows and `savefig` raises `OSError: Invalid argument`. Save under a new filename.
 
 ---

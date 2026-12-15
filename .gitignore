@@ -10,7 +10,9 @@ venv/
 .idea/
 
 # Data files
-data/
+data/*
+!data/README.md
+!data/Jaan_8Exp_new.xlsx
 
 # Output files
 out/

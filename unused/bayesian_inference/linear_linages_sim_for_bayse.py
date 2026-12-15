@@ -5,8 +5,8 @@ import pandas as pd
 
 import matplotlib.pyplot as plt
 
-from mytools.bayesian_mcmc import parameter_names, plot_posterior_box, run_bayesian_mcmc
-from mytools.bayesian_mcmc_diagnostics import (
+from unused.bayesian_inference.bayesian_mcmc import parameter_names, plot_posterior_box, run_bayesian_mcmc
+from unused.bayesian_inference.bayesian_mcmc_diagnostics import (
     alpha_profile,
     multi_chain_alpha_check,
     plot_alpha_profile,

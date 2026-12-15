@@ -20,7 +20,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from mytools.bayesian_mcmc import (
+from unused.bayesian_inference.bayesian_mcmc import (
     MCMCResult,
     neg_log_posterior,
     parameter_names,

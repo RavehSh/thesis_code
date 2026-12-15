@@ -17,7 +17,7 @@ import pandas as pd
 from scipy.stats import chi2, norm, spearmanr
 
 from mytools.data_reader import GR, LB, LC, LD, add_mother_data, rename_df_cols
-from mytools.extract_linear_lineages import keep_long_linear_lineages
+from unused.bayesian_inference.extract_linear_lineages import keep_long_linear_lineages
 from mytools.statistics import bootstrap
 
 STAGES = (LB, LC, LD)

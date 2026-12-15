@@ -38,7 +38,7 @@ I've found that for this kind of model, for every $X\in(B,C,D)$, we get $Corr(X_
 
 ## 2. Introducing DNA inititation to the model & Wright's path analysis
 
-On the next part I introduced DNA initation to the model, making it no longer AR(1). You can see the exact model at "simulations/simple_simulation.py", function "run_simulation". For calculating the C-C Correlation here, I first treated a simpler model ("X-Y model"), which you can see in the lyx file "./XY model and wright analysis  copy.lyx". I've found that wright's path analysis is useful for this kind of size-regulation models, and calculated the C-C correlation under this model. An interesting result of this model is that D-D correlation is expected to be lower than C-C correlation, which is partially observed from the data.
+On the next part I introduced DNA initation to the model, making it no longer AR(1). You can see the exact model at "unused/cell_cycle_simulation/simple_simulation.py", function "run_simulation". For calculating the C-C Correlation here, I first treated a simpler model ("X-Y model"), which you can see in the lyx file "./XY model and wright analysis  copy.lyx". I've found that wright's path analysis is useful for this kind of size-regulation models, and calculated the C-C correlation under this model. An interesting result of this model is that D-D correlation is expected to be lower than C-C correlation, which is partially observed from the data.
 
 The main discrepancy in the data, which I've yet to find an explanation for, is that the B-B correlation seems to be almost consistently higher then D-D correlation, which has no good explanation in any of the models I came up with. 
 

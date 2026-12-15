@@ -23,3 +23,14 @@ This is the file that Jaan sent me later. It has the missing data columns, but f
 ## Jaan_8Exp_new
 
 Merged the data from the new file into the cells of the old file for GluCAS, and used this dataset.
+
+
+# Other data used in the thesis (not tracked in git)
+
+## alcala_data/
+
+Mother-machine time series (one CSV per strain) from Garcia-Alcala, Kratz & Cluzel (eLife reviewed preprint 110747): flagellar reporter strains (E98KFD*), constitutive-Venus strains (MG_pPro1/4/B/C/D) and MC4100 size-filtered. Column definitions are in `alcala_data/Readme.txt`. Read by `ProteomeSim/unnecessary_genes/alcala_variance.py` (MG_pPro* files) and the scripts that import it. Download: https://doi.org/10.7910/DVN/T56JYW (Harvard Dataverse).
+
+## Pavlou Fig. 3C.txt
+
+Data of Fig. 3C of Pavlou et al., used for the adapted figure in the thesis. Source: https://gitlab.inria.fr/microcosme/estimationcodemicrofluidicsdata (the paper's code and data repository).

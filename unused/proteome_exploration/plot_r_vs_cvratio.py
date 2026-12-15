@@ -4,9 +4,9 @@ Run from ProteomeSim/."""
 import numpy as np
 import pandas as pd
 from matplotlib import pyplot as plt
-from alcala_variance import OUT_DIR
-from cv_formula_check import window_cv, TAU_U
-from simpsons_dynamic_fU import FUS, COLOURS
+from ProteomeSim.unnecessary_genes.alcala_variance import OUT_DIR
+from ProteomeSim.unnecessary_genes.cv_formula_check import window_cv, TAU_U
+from ProteomeSim.unnecessary_genes.simpsons_dynamic_fU import FUS, COLOURS
 
 W = 1.333
 base = pd.read_csv(OUT_DIR/"fR_range_table.csv")

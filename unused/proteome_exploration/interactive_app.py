@@ -9,7 +9,7 @@ Three linear trendlines: per-population + combined, with slope annotations.
 Usage
 -----
     pip install dash
-    python interactive_app.py
+    python -m unused.proteome_exploration.interactive_app   (from the repo root)
     Open http://127.0.0.1:8050
 """
 

@@ -7,10 +7,10 @@ Run from ProteomeSim/."""
 import numpy as np
 import pandas as pd
 from matplotlib import pyplot as plt
-from alcala_variance import OUT_DIR, load_data, median_cell_cycle_hours
-from cv_formula_check import window_cv, TAU_U
-from prot_single_cell_sim import _kappa
-from simpsons_dynamic_fU import FUS, COLOURS, strain_steady_state
+from ProteomeSim.unnecessary_genes.alcala_variance import OUT_DIR, load_data, median_cell_cycle_hours
+from ProteomeSim.unnecessary_genes.cv_formula_check import window_cv, TAU_U
+from ProteomeSim.core.prot_single_cell_sim import _kappa
+from ProteomeSim.unnecessary_genes.simpsons_dynamic_fU import FUS, COLOURS, strain_steady_state
 
 STRAINS = [0.005, 0.073, 0.144]
 REL_STEP = 0.01

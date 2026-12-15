@@ -23,8 +23,9 @@ from pathlib import Path
 import numpy as np
 from matplotlib import pyplot as plt
 
-import prot_single_cell_sim as pscs
-from prot_single_cell_sim import _f_R, _kt, _Jt, _kappa, pR_min, get_initial_values
+import ProteomeSim.core.prot_single_cell_sim as pscs
+from ProteomeSim.paths import OUT_ROOT
+from ProteomeSim.core.prot_single_cell_sim import _f_R, _kt, _Jt, _kappa, pR_min, get_initial_values
 
 FUS = [0.005, 0.01, 0.037, 0.073, 0.108, 0.144]
 COLOURS = ["blue", "green", "cyan", "orange", "red", "purple"]
@@ -150,7 +151,7 @@ def _plot_AU_kappa_clouds(results_by_fU0, fU0_list, colours, title, fname, save=
 
     if save:
         if out_dir is None:
-            out_dir = Path(__file__).resolve().parent.parent / "out" / "Simpsons paradox dynamic fU"
+            out_dir = OUT_ROOT / "Simpsons paradox dynamic fU"
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
         path = out_dir/fname
@@ -352,7 +353,7 @@ def sweep_tau_fU(tau_fU_values=None, fU0_list=None, n_cells=200, fU_cv=0.3,
 
     if save:
         if out_dir is None:
-            out_dir = Path(__file__).resolve().parent.parent / "out" / "Simpsons paradox dynamic fU"
+            out_dir = OUT_ROOT / "Simpsons paradox dynamic fU"
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
         fpath = out_dir/fname
@@ -412,7 +413,7 @@ def sweep_mixed_noise(sigma_a_values=None, fU0_list=None, tau_fU=0.3, fU_cv=0.3,
 
     if save:
         if out_dir is None:
-            out_dir = Path(__file__).resolve().parent.parent / "out" / "Simpsons paradox dynamic fU"
+            out_dir = OUT_ROOT / "Simpsons paradox dynamic fU"
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
         fpath = out_dir/fname
@@ -476,7 +477,7 @@ def sweep_fR_noise(sigma_fR_values=None, fU0_list=None, tau_fU=0.3, fU_cv=0.3,
 
     if save:
         if out_dir is None:
-            out_dir = Path(__file__).resolve().parent.parent / "out" / "Simpsons paradox dynamic fU"
+            out_dir = OUT_ROOT / "Simpsons paradox dynamic fU"
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
         fpath = out_dir/fname
@@ -580,7 +581,7 @@ def verify_pR_lag_hypothesis(sweep_result=None, fU0_list=None, tau_fU_values=Non
 
     if save:
         if out_dir is None:
-            out_dir = Path(__file__).resolve().parent.parent / "out" / "Simpsons paradox dynamic fU"
+            out_dir = OUT_ROOT / "Simpsons paradox dynamic fU"
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
         fname = out_dir/"pR_lag_verification.png"
@@ -626,7 +627,7 @@ def plot_onset_vs_tau_pR(data=None, sweep_result=None, fU0_list=None, tau_fU_val
 
     if save:
         if out_dir is None:
-            out_dir = Path(__file__).resolve().parent.parent / "out" / "Simpsons paradox dynamic fU"
+            out_dir = OUT_ROOT / "Simpsons paradox dynamic fU"
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
         fname = out_dir/"pR_lag_onset_comparison.png"
@@ -686,7 +687,7 @@ def generate_thesis_binned_panels(n_bins=10, n_cells=1000, T=10.0, dt=1e-3, tau_
     figures (which are not overwritten). Simulation results are cached in a temporary pickle so
     plotting tweaks don't re-simulate; pass reuse_cache=False to re-simulate."""
     import pickle
-    out_dir = (Path(__file__).resolve().parent.parent / "out" / "Simpsons paradox dynamic fU"
+    out_dir = (OUT_ROOT / "Simpsons paradox dynamic fU"
                / "thesis_regen_N1000_T10_dt1e-3")
     out_dir.mkdir(parents=True, exist_ok=True)
     cache_path = out_dir/"binned_panels_data.pkl"

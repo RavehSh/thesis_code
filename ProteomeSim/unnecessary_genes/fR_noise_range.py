@@ -1,13 +1,13 @@
 """Model 2 (independent f_R noise) across a range of sigma_fR at the data-measured tau_fR=1 h, all six
 strains, at the cell-cycle averaging level (windows of the data's median cell cycle). Produces
 (1) r vs CV(kappa) summary with the data's range shaded, (2) four binned A_U-kappa panels.
-Run from ProteomeSim/. Simulations cached (reuses calibrated_C_cache.pkl for sigma=0.18, 0.3)."""
+Run from the repo root (python -m ProteomeSim.unnecessary_genes.fR_noise_range).. Simulations cached (reuses calibrated_C_cache.pkl for sigma=0.18, 0.3)."""
 import pickle
 import numpy as np
 import pandas as pd
 from matplotlib import pyplot as plt
-from alcala_variance import simulate_stats, model_row, load_data, median_cell_cycle_hours, OUT_DIR
-from simpsons_dynamic_fU import FUS, COLOURS, bin_by_activity
+from ProteomeSim.unnecessary_genes.alcala_variance import simulate_stats, model_row, load_data, median_cell_cycle_hours, OUT_DIR
+from ProteomeSim.unnecessary_genes.simpsons_dynamic_fU import FUS, COLOURS, bin_by_activity
 
 TAU_FR = 1.0
 SIGMAS = [0.0, 0.05, 0.1, 0.14, 0.15, 0.18, 0.2, 0.24, 0.3, 0.4]

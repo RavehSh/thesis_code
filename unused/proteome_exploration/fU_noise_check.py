@@ -3,8 +3,8 @@
 linear-theory formula from cv_formula_check.py (eps taken from the CV_U=0.3, sigma_fR=0 runs). Run from ProteomeSim/."""
 import pickle
 import pandas as pd
-from alcala_variance import simulate_stats, model_row, load_data, median_cell_cycle_hours, OUT_DIR
-from cv_formula_check import window_cv, r_formula, TAU_U
+from ProteomeSim.unnecessary_genes.alcala_variance import simulate_stats, model_row, load_data, median_cell_cycle_hours, OUT_DIR
+from ProteomeSim.unnecessary_genes.cv_formula_check import window_cv, r_formula, TAU_U
 
 STRAINS, CVUS, SIGMAS = [0.005, 0.073, 0.144], [0.15, 0.6], [0.1, 0.18, 0.3]
 

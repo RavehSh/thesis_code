@@ -22,13 +22,13 @@ import numpy as np
 import pandas as pd
 from matplotlib import pyplot as plt
 
-import prot_single_cell_sim as pscs
-from prot_single_cell_sim import _f_R, _Jt, _kappa, pR_min
-from simpsons_dynamic_fU import FUS, _ou_step, strain_steady_state
+import ProteomeSim.core.prot_single_cell_sim as pscs
+from ProteomeSim.core.prot_single_cell_sim import _f_R, _Jt, _kappa, pR_min
+from ProteomeSim.unnecessary_genes.simpsons_dynamic_fU import FUS, _ou_step, strain_steady_state
 
-ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = ROOT/"data"/"alcala_data"
-OUT_DIR = ROOT/"out"/"alcala variance"
+from ProteomeSim.paths import DATA_ROOT, OUT_ROOT
+DATA_DIR = DATA_ROOT/"alcala_data"
+OUT_DIR = OUT_ROOT/"alcala variance"
 MG_FILES = ["MG_pPro1", "MG_pPro4", "MG_pProB", "MG_pProC", "MG_pProD"]
 KAPPA_COL, ACT_COL = "Elongation_Rate", "YFP_PromoterActivity"
 

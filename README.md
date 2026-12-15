@@ -6,7 +6,7 @@
 
 ## ProteomeSim
 
-* Part 2 (proteome allocation) simulations; see `ProteomeSim/CLAUDE.md`
+* Part 2 (proteome allocation) simulations, as a package (`core/`, `unnecessary_genes/`, `cv_hypothesis/`); run with `python -m ProteomeSim.<folder>.<script>` from the repo root; see `ProteomeSim/CLAUDE.md`
 
 ## unused
 

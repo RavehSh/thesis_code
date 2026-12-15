@@ -4,7 +4,7 @@ noise), plus the lag where the ACF first drops below 1/e. Run from ProteomeSim/.
 import numpy as np
 import pandas as pd
 from scipy.optimize import curve_fit
-from alcala_variance import load_data, KAPPA_COL, ACT_COL, OUT_DIR
+from ProteomeSim.unnecessary_genes.alcala_variance import load_data, KAPPA_COL, ACT_COL, OUT_DIR
 
 MAX_LAG_H = 6.0
 

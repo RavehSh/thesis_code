@@ -10,6 +10,8 @@ from matplotlib import pyplot as plt
 from matplotlib.pyplot import title
 from scipy import optimize
 
+from ProteomeSim.paths import OUT_ROOT
+
 AN = 1e-3
 AT = 1e-4
 kt0 = 2.6
@@ -247,7 +249,7 @@ def simulate_and_plot_simpsons_paradox():
 
     labels = [f"$f_U$={x}" for x in fUs] + ["Population line"]
     plt.legend(labels)
-    out_path = "../out/Simpsons paradox dynamic fU/static_fU"
+    out_path = OUT_ROOT / "Simpsons paradox dynamic fU" / "static_fU"
     plt.savefig(out_path)
     plt.show()
 

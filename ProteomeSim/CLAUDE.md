@@ -6,12 +6,26 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Computational systems biology research project (Weizmann Institute thesis) modeling stochastic protein and gene expression dynamics in single cells. All simulations use direct numerical integration (Euler-Maruyama for SDEs) with NumPy/SciPy — no simulation framework.
 
-## Primary File: `interactive_app.py`
+## Layout and running
+
+Package layout (run everything from the **repo root** with `python -m`, e.g. `python -m ProteomeSim.unnecessary_genes.alcala_variance`):
+
+- `core/prot_single_cell_sim.py` - base model (Hill functions, `_kt`, `_kappa`, `a_step_implicit`, ...); imported by everything else.
+- `unnecessary_genes/` (thesis ch. 4): `simpsons_dynamic_fU.py`, `alcala_variance.py`, `alcala_autocorr.py`, `sweep_fR_noise_tau.py`, `calibrated_panel_C.py`, `fR_noise_range.py`, `cv_formula_check.py`, `fR_formula_vs_sim.py`.
+- `cv_hypothesis/check_CV_hypothesis.py` (thesis ch. 5).
+- `paths.py` - `REPO_ROOT`, `OUT_ROOT`, `DATA_ROOT`; use these instead of `Path(__file__).parent...`.
+- Not used in the thesis: `../unused/proteome_exploration/` (`interactive_app.py`, `basic_class2_fluctuations.py`, `simple_integrated_fluctuations_model.py`, `golay_filter_testing.py`, `fU_noise_check.py`, `plot_r_vs_cvratio.py`). Sections below that describe these files (e.g. the Dash app) refer to them there.
+
+Module names in the sections below are given without their folder.
+
+---
+
+## Interactive app: `interactive_app.py` (now in `unused/proteome_exploration/`)
 
 Interactive Dash web app visualising Simpson's paradox in the pᴿ–κ plane. Run with:
 
 ```powershell
-python interactive_app.py
+python -m unused.proteome_exploration.interactive_app
 # Open http://127.0.0.1:8050
 # Requires: pip install dash
 ```
@@ -66,7 +80,7 @@ Standalone Monte-Carlo script testing the hypothesis `corr(κ,pR) ≈ 1/√(1+CV
 
 Gotcha (fixed): `a`'s dynamics are stiff near `a≈AT` (local relaxation rate can exceed 1000, in a regime the model sits in by default) — a forward-Euler step with `dt` too large relative to that rate used to produce numerical blow-up/oscillation that's easy to mistake for a real physics result (confirmed: the old forward-Euler code sent `a` to -7.9 at `dt=0.005`, vs. the true steady state `a*≈3.7e-4`). Rows C (`sample_a_noisy_dynamic_pR_ou`) and D/E (`sample_a_noisy_dynamic_pR_relaxing_to_noisy_fR`) — the two samplers that integrate the real `dAdt` — now use `a_step_implicit` from `prot_single_cell_sim.py` (bracketed-bisection backward Euler; additive `a` noise applied explicitly and clipped ≥0 before the implicit relaxation), same fix as `simpsons_dynamic_fU.py`/`interactive_app.py`. Verified stable even at `dt=0.005` (5x the old "safe" ceiling). Row G (`sample_kt_multiplicative_ou_noise_pR_relaxing_to_noisy_fR`) still uses forward Euler on its own `_dAdt_kt` — a structurally different equation (kt decoupled from `a` via independent OU noise) where the `a=0` entrance-boundary proof doesn't hold, so it wasn't fixed here; its own docstring already treats its current CV-formula mismatch as an understood modeling result, not a numerical artifact. Rows A/B/F don't integrate `dAdt` at all (pure i.i.d./OU sampling of `a`), so they're unaffected either way.
 
-Rows are organized as a lettered registry `ROWS` (A-G, each a distinct pR/fR × a/kt sampling combination — see the module docstring/comments for the mapping). Run `python check_CV_hypothesis.py` (or call `generate_all_row_plots()`) to regenerate all 7 rows' plots at once, saved to `../out/pR-growth rate CV hypothesis/row_<letter>_<label>.png`. No more manual toggling of which row to run.
+Rows are organized as a lettered registry `ROWS` (A-G, each a distinct pR/fR × a/kt sampling combination — see the module docstring/comments for the mapping). Run `python -m ProteomeSim.cv_hypothesis.check_CV_hypothesis` (or call `generate_all_row_plots()`) to regenerate all 7 rows' plots at once, saved to `out/pR-growth rate CV hypothesis/row_<letter>_<label>.png`. No more manual toggling of which row to run.
 
 **Update (2026-09-28):** `ROWS` now covers the full 2×4 $\phi_R/f_R$ × $a/k_t$ grid (9 entries, including previously-missing `C0`/`G2`). `measure_cv_cor_for_row`'s mean sweep changed from `pR0*np.linspace(0.999,1.001,N_grid)` to `pR0*np.ones(N_grid)` (exact pin at the optimum) — the correlation sign flip still occurs, so it's driven by stochasticity alone, not a mean-offset sweep. `plot_measured_cv_cor_vs_prediction`/`generate_all_row_plots` gained a `fixed_only` option (single-panel, shifted-CV-only plots, saved to a `fixed_only` subfolder).
 
@@ -86,7 +100,7 @@ Extended the `tau_fU` sweep another decade past the original floor (`sweep_tau_f
 
 Also tried idea 2, a shared-budget alternative (`simulate_population_shared_budget`/`measure_and_plot_shared_budget`): keep `pR_max_strain` fixed per strain and instead let `fR(t)` (the target `pR` relaxes toward) do an OU walk around the strain's steady state, with `fU(t) = fU0+fR0-fR(t)` slaved to conserve the budget. Result: doesn't reproduce the negative within-strain correlation (near-zero to weakly positive, increasingly positive with `fU0`) — concluded this is structural, not a tunable-parameter issue: unlike idea 1, `fU(t)` here is a passive bookkeeping complement of `fR(t)` with no causal path into the ODEs, so it can't drive the same trade-off curve. Idea 2 set aside; not planned to be revisited unless `fU(t)` is redesigned to actually couple into the dynamics.
 
-**Update (2026-10-07): idea 2 redone `fU`-driven for the thesis figure (panel D).** The `fR`-driven version above had a flaw beyond the caption direction: `sigma_fR = 0.3*fR0 ≈ 0.11 >> fU0` for small-`fU0` strains, so the slaved `fU = fU0+fR0-fR` hit its `>=0` clip about half the time and its time average no longer matched `fU0` (strain `fU0=0.005` had mean `A_U ≈ 0.033` instead of `≈ 0.004`, and the low-`fU0` clouds overlapped). Added `simulate_population_shared_budget_fU_driven`/`measure_and_plot_shared_budget_fU_driven` in `simpsons_dynamic_fU.py`: `fU` is an OU process with `sigma_fU = fU_cv*fU0` (same convention as idea 1), `fR(t) = fR0+fU0-fU(t)` is slaved to it, `pR_max` stays fixed per strain. The old `fR`-driven functions are kept for reproducibility. Result (`N=1000`, `T=10`, `dt=1e-3`, `tau=0.3`, `CV=0.3`): population means now match panels A/B, and within-strain clouds are inverted-U arches (`kappa` is maximal at the strain's mean allocation; deviations of `fU` in either direction lower it), so Pearson `r` is a weak summary — `r` ≈ -0.17, -0.05, +0.12, +0.33, +0.36, +0.51 across `FUS` (and was the one quantity sensitive to `dt`; means are not). Thesis panels B-D were regenerated together with identical settings (`N=1000`, `T=10`, `dt=1e-3`; panel C: `sigma_fR = 0.5*pR0(fU0=0.005) ≈ 0.182`) into `../out/Simpsons paradox dynamic fU/thesis_regen_N1000_T10_dt1e-3/`. `T` only sets cloud width (within-strain SD of `kappa` ∝ `T_avg^-1/2`), not the means or the correlation structure. The thesis text says only that the strong positive within-strain correlation disappears in (b)-(d).
+**Update (2026-10-07): idea 2 redone `fU`-driven for the thesis figure (panel D).** The `fR`-driven version above had a flaw beyond the caption direction: `sigma_fR = 0.3*fR0 ≈ 0.11 >> fU0` for small-`fU0` strains, so the slaved `fU = fU0+fR0-fR` hit its `>=0` clip about half the time and its time average no longer matched `fU0` (strain `fU0=0.005` had mean `A_U ≈ 0.033` instead of `≈ 0.004`, and the low-`fU0` clouds overlapped). Added `simulate_population_shared_budget_fU_driven`/`measure_and_plot_shared_budget_fU_driven` in `simpsons_dynamic_fU.py`: `fU` is an OU process with `sigma_fU = fU_cv*fU0` (same convention as idea 1), `fR(t) = fR0+fU0-fU(t)` is slaved to it, `pR_max` stays fixed per strain. The old `fR`-driven functions are kept for reproducibility. Result (`N=1000`, `T=10`, `dt=1e-3`, `tau=0.3`, `CV=0.3`): population means now match panels A/B, and within-strain clouds are inverted-U arches (`kappa` is maximal at the strain's mean allocation; deviations of `fU` in either direction lower it), so Pearson `r` is a weak summary — `r` ≈ -0.17, -0.05, +0.12, +0.33, +0.36, +0.51 across `FUS` (and was the one quantity sensitive to `dt`; means are not). Thesis panels B-D were regenerated together with identical settings (`N=1000`, `T=10`, `dt=1e-3`; panel C: `sigma_fR = 0.5*pR0(fU0=0.005) ≈ 0.182`) into `out/Simpsons paradox dynamic fU/thesis_regen_N1000_T10_dt1e-3/`. `T` only sets cloud width (within-strain SD of `kappa` ∝ `T_avg^-1/2`), not the means or the correlation structure. The thesis text says only that the strong positive within-strain correlation disappears in (b)-(d).
 
 Idea 3 (mixed/decoupled noise) asks whether an *independent*, fU-decoupled noise source can weaken or break idea 1's within-strain negative correlation, since idea 1's own mechanism is a single coupled channel (`pR_max(t) = pR_max0 - fU(t)` drives everything). Three variants were tried, landing on `pR`'s relaxation target as the mechanistically distinct place to inject noise:
 
@@ -110,7 +124,7 @@ However, no clean "clip-free but still informative" regime exists to fully isola
 
 ## Active exploration: data-vs-model variability (`alcala_variance.py` and friends)
 
-- `alcala_variance.py`: within-strain CV of growth rate and activity, and their correlation, in the MG_pPro* data vs simulated panels B-D, at instantaneous / cell-cycle / lineage averaging. The model simulation is reimplemented there (supports `tau_fR` and clip tracking). Outputs: `../out/alcala variance/`.
+- `alcala_variance.py`: within-strain CV of growth rate and activity, and their correlation, in the MG_pPro* data vs simulated panels B-D, at instantaneous / cell-cycle / lineage averaging. The model simulation is reimplemented there (supports `tau_fR` and clip tracking). Outputs: `out/alcala variance/`.
 - `alcala_autocorr.py`: data correlation times (kappa ~ 1 h, A ~ 0.5 h), the basis for tau_fR = 1 h.
 - `sweep_fR_noise_tau.py`, `calibrated_panel_C.py`, `fR_noise_range.py`: model 2 (independent f_R noise) over sigma_fR and tau_fR. Finding: at fixed CV_U = 0.3, r is set by CV(kappa) and crosses zero at CV(kappa) ~ 0.015-0.13 depending on fU0; at the data's CV(kappa) the model's r is above the data's.
 - `fR_formula_vs_sim.py`: linear-theory r(CV_kappa) (thesis appendix) vs the cached model 2 sweep (`fR_range_table.csv`); elasticity eps from the steady-state derivative of kappa wrt f_U, CV_U from the cell-cycle window. Imports `window_cv`/`TAU_U` from `cv_formula_check.py` (the older, self-calibrated-eps variant). Output: `formula_vs_sim_v1.png`.

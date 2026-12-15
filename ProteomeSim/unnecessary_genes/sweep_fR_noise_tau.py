@@ -2,7 +2,7 @@
 approach the data's growth-rate CV (per cell cycle ~0.23-0.27). Run from ProteomeSim/. Cached."""
 import pickle
 import pandas as pd
-from alcala_variance import simulate_stats, model_row, load_data, median_cell_cycle_hours, OUT_DIR
+from ProteomeSim.unnecessary_genes.alcala_variance import simulate_stats, model_row, load_data, median_cell_cycle_hours, OUT_DIR
 
 STRAINS = [0.005, 0.01, 0.037, 0.073, 0.108, 0.144]
 SIGMAS = [0.0, 0.05, 0.1, 0.18, 0.3]

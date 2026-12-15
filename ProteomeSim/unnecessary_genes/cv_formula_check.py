@@ -5,7 +5,7 @@ eta = independent growth-rate noise (CV_e), eps = elasticity of kappa to f_U (fr
 eps->0:  r = CV_e/sqrt(CV_U^2+CV_e^2) = CV_k/CV_A.  Run from ProteomeSim/."""
 import numpy as np
 import pandas as pd
-from alcala_variance import OUT_DIR
+from ProteomeSim.unnecessary_genes.alcala_variance import OUT_DIR
 
 TAU_U, CV_U_INST = 0.3, 0.3
 

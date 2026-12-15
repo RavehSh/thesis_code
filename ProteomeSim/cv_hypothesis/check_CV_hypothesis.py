@@ -9,7 +9,8 @@ from pathlib import Path
 import numpy as np
 from matplotlib import pyplot as plt
 
-from prot_single_cell_sim import _kt, _kn, _kappa, get_initial_values, pR_min,pR_max, a_step_implicit
+from ProteomeSim.core.prot_single_cell_sim import _kt, _kn, _kappa, get_initial_values, pR_min,pR_max, a_step_implicit
+from ProteomeSim.paths import OUT_ROOT
 
 
 # Limit for X axis
@@ -291,7 +292,7 @@ def plot_phase_change(row_letter="C", xlim=3, title=None, save_path=None):
     plt.tight_layout()
 
     if save_path is None:
-        out_dir = Path(__file__).resolve().parent.parent / "out" / "pR-growth rate CV hypothesis"
+        out_dir = OUT_ROOT / "pR-growth rate CV hypothesis"
         out_dir.mkdir(parents=True, exist_ok=True)
         save_path = out_dir/f"phase_change_row_{row['letter']}_{row['label']}.png"
     fig.savefig(save_path, dpi=150)
@@ -385,7 +386,7 @@ def generate_all_row_plots(out_dir=None, fixed_only=False, subtitle = False, sho
     With fixed_only=True, saves single-panel fixed-CV-definition plots to a
     'fixed_only' subfolder instead of the default two-panel fixed+unfixed comparison."""
     if out_dir is None:
-        out_dir = Path(__file__).resolve().parent.parent / "out" / "pR-growth rate CV hypothesis"
+        out_dir = OUT_ROOT / "pR-growth rate CV hypothesis"
     out_dir = Path(out_dir)
     if fixed_only:
         out_dir = out_dir / "fixed_only"
@@ -415,7 +416,7 @@ def plot_cv_cor_grid(save_path=None, reuse_cache=True):
     Columns share the x axis, rows share the y axis.
     Simulation results are cached (temporary pickle next to the figure) so styling
     tweaks don't re-run the ~6 min simulation; pass reuse_cache=False to re-simulate."""
-    out_dir = Path(__file__).resolve().parent.parent / "out" / "pR-growth rate CV hypothesis"
+    out_dir = OUT_ROOT / "pR-growth rate CV hypothesis"
     out_dir.mkdir(parents=True, exist_ok=True)
     cache_path = out_dir / "cv_cor_grid_data.pkl"
 

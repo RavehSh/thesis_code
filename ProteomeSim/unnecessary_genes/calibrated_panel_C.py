@@ -4,8 +4,8 @@ thesis_regen_N1000_T10_dt1e-3 ones with a '_tauR1_sigma<..>' suffix (nothing ove
 CV/correlation table. Run from ProteomeSim/. Cached."""
 import pickle
 import pandas as pd
-from alcala_variance import simulate_stats, model_row, load_data, median_cell_cycle_hours, OUT_DIR
-from simpsons_dynamic_fU import FUS, COLOURS, _plot_AU_kappa_binned
+from ProteomeSim.unnecessary_genes.alcala_variance import simulate_stats, model_row, load_data, median_cell_cycle_hours, OUT_DIR
+from ProteomeSim.unnecessary_genes.simpsons_dynamic_fU import FUS, COLOURS, _plot_AU_kappa_binned
 
 TAU_FR = 1.0
 SIGMAS = [0.18, 0.3]

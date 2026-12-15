@@ -1,0 +1,6 @@
+# Tested with Python 3.8.8 (versions pinned to the environment the thesis figures were produced in)
+numpy==1.24.4
+pandas==2.0.3
+scipy==1.10.1
+matplotlib==3.7.5
+openpyxl==3.1.5   # reading the .xlsx data file

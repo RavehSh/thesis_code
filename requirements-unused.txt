@@ -1,0 +1,5 @@
+# Extra packages for the code in unused/
+-r requirements.txt
+numba==0.58.1     # unused/bayesian_inference (MCMC likelihood)
+dash==4.3.0       # unused/proteome_exploration/interactive_app.py
+plotly==6.9.0

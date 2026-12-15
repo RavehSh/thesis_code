@@ -218,12 +218,15 @@ def load_results(*stat_names: str, n_iter: int = N_ITER, seed: int = SEED):
 
 
 # region figures
-def _interval_figure(stat_names, title, ylabel, filename, reference_line=None, reference_label=None):
+def _interval_figure(stat_names, title, ylabel, filename, reference_line=None, reference_label=None,
+                     colors=None):
     results = load_results(*stat_names)
     growth_rates = {d: load_data().growth_rates[d] for d in results}
 
     fig, ax = plt.subplots(figsize=(8, 5))
-    plot_interval_groups(results, x_values=growth_rates, point_spacing=0.0, ax=ax)
+    color_cycle = {} if colors is None else {"axes.prop_cycle": plt.cycler(color=colors)}
+    with plt.rc_context(color_cycle):  # plot_interval_groups colors the statistics by the rcParams cycle
+        plot_interval_groups(results, x_values=growth_rates, point_spacing=0.0, ax=ax)
     if reference_line is not None:
         line = ax.axhline(reference_line, linestyle="--", color="black", linewidth=1, label=reference_label)
         if reference_label is not None:  # add the line to the legend that plot_interval_groups already drew
@@ -303,7 +306,8 @@ def fig_11():
 
 def fig_12():
     _interval_figure(["r_LB_LB_mother", "r_LC_LC_mother", "r_LD_LD_mother"], "Mother-daughter correlation",
-                     "Correlation", "fig_12_LB_LC_LD_mother", reference_line=0.5)
+                     "Correlation", "fig_12_LB_LC_LD_mother", reference_line=0.5,
+                     colors=["tab:green", "tab:blue", "tab:orange"])
 
 
 def fig_13():

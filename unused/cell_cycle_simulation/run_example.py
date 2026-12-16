@@ -1,18 +1,13 @@
+"""
+Usage example: run a single-lineage concurrent-constriction simulation and plot the cell sizes.
+Run from the repo root: python -m unused.cell_cycle_simulation.run_example
+"""
 import pandas as pd
 import matplotlib.pyplot as plt
 from .models.concurrent_constriction_linear_model import *
 from .configuration import SimulationConfig
 from .factory import create_sim
 from . import simple_simulation
-
-# todo: 1. make simpler sim-run interface
-# todo: 2. make data-extraction interface
-# ideally it should look like:
-# sim = sim_maker(...)
-# cells = sim.run()
-# extract_data(cells)
-# statistical analyze
-# learn jupyter notebook
 
 initial_cell_kwargs = \
     {
@@ -65,6 +60,7 @@ config2 = SimulationConfig \
     )
 # endregion
 def main():
+    # For the simpler discrete-generation version, replace the lines below (up to sizes_df) with:
     # sizes_df = simple_simulation.run_simulation(config2)
     sim = create_sim(config, initial_cell_kwargs, initial_event_kwargs)
     cells = sim.run().ravel()

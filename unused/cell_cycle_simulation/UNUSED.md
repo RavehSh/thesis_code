@@ -28,4 +28,3 @@ Run from the repo root: `python -m unused.cell_cycle_simulation.run_example`.
 
 - `testing_timing_noise_effect.py` uses a non-package import (`from size_helper import ...`) and will not run as is.
 - `run_example.py` is a usage example, not a test suite (it was renamed from `run_tests.py`, which the repo's `.gitignore` excludes).
-- Its own TODOs: a simpler run interface (`sim.run()` -> `extract_data(cells)`), and a data-extraction helper.
